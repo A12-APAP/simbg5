@@ -22,6 +22,11 @@ spring:
 server:
   port: 8085
 
+# Every log line carries the X-Request-Id of the request that produced it.
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
+
 management:
   endpoints:
     web:

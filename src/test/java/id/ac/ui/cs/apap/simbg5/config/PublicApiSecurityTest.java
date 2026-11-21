@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import id.ac.ui.cs.apap.simbg5.observability.RequestIds;
 import id.ac.ui.cs.apap.simbg5.support.JwtTestTokens;
 import id.ac.ui.cs.apap.simbg5.support.WebMvcSliceTest;
 import java.time.Instant;
@@ -32,7 +33,8 @@ class PublicApiSecurityTest {
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.message").value(UNAUTHORIZED))
                 .andExpect(jsonPath("$.timestamp").value(org.hamcrest.Matchers.matchesPattern(TIMESTAMP)))
-                .andExpect(jsonPath("$.data").doesNotExist());
+                .andExpect(jsonPath("$.data").doesNotExist())
+                .andExpect(header().exists(RequestIds.HEADER));
     }
 
     @Test
