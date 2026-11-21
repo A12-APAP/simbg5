@@ -12,3 +12,7 @@ build/
 .vscode/
 bin/
 out/
+
+# Local-only agent guide and notes (kept out of the repository on purpose)
+/AGENTS.md
+/docs/
