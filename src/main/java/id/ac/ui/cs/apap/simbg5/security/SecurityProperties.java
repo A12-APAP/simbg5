@@ -2,6 +2,7 @@ package id.ac.ui.cs.apap.simbg5.security;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -13,6 +14,7 @@ import org.springframework.validation.annotation.Validated;
  * @param unauthorizedMessage message for HTTP 401 on public endpoints
  * @param forbiddenMessage message for HTTP 403 on public endpoints
  * @param internalUnauthorizedMessage message for HTTP 401 on internal endpoints
+ * @param extraPublicPaths service-specific paths reachable without a token (e.g. Profile's login)
  */
 @Validated
 @ConfigurationProperties(prefix = "simbg.security")
@@ -21,5 +23,10 @@ public record SecurityProperties(
         @NotBlank String apiKey,
         @NotBlank String unauthorizedMessage,
         @NotBlank String forbiddenMessage,
-        @NotBlank String internalUnauthorizedMessage) {
+        @NotBlank String internalUnauthorizedMessage,
+        List<String> extraPublicPaths) {
+
+    public SecurityProperties {
+        extraPublicPaths = extraPublicPaths == null ? List.of() : List.copyOf(extraPublicPaths);
+    }
 }
