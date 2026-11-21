@@ -10,6 +10,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,7 @@ import org.springframework.web.client.ResourceAccessException;
 class InternalApiClientFactoryTest {
 
     private static final SecurityProperties SECURITY = new SecurityProperties(
-            "x".repeat(32), "shared-key", "401", "403", "Unauthorized");
+            "x".repeat(32), "shared-key", "401", "403", "Unauthorized", List.of());
 
     private static InternalApiClientFactory factoryFor(String baseUrl) {
         var clientProperties = new ClientProperties(
