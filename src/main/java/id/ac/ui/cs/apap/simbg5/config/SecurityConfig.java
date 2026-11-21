@@ -33,8 +33,10 @@ public class SecurityConfig {
 
     public static final String INTERNAL_API = "/api/internal/**";
 
-    /** Reachable without a token. */
-    private static final List<String> PUBLIC_PATHS = List.of("/actuator/health/**", "/actuator/info", "/error");
+    /** Reachable without a token. API docs can be switched off with {@code API_DOCS_ENABLED=false}. */
+    private static final List<String> PUBLIC_PATHS = List.of(
+            "/actuator/health/**", "/actuator/info", "/error",
+            "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html");
 
     @Bean
     @Order(1)
