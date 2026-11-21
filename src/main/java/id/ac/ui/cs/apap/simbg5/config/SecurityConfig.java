@@ -5,6 +5,8 @@ import id.ac.ui.cs.apap.simbg5.security.BaseResponseWriter;
 import id.ac.ui.cs.apap.simbg5.security.JsonAccessDeniedHandler;
 import id.ac.ui.cs.apap.simbg5.security.JsonAuthenticationEntryPoint;
 import id.ac.ui.cs.apap.simbg5.security.SecurityProperties;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -31,7 +33,10 @@ public class SecurityConfig {
 
     public static final String INTERNAL_API = "/api/internal/**";
 
-    private static final String[] PUBLIC_PATHS = {"/actuator/health/**", "/actuator/info", "/error"};
+    /** Reachable without a token. API docs can be switched off with {@code API_DOCS_ENABLED=false}. */
+    private static final List<String> PUBLIC_PATHS = List.of(
+            "/actuator/health/**", "/actuator/info", "/error",
+            "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html");
 
     @Bean
     @Order(1)
@@ -61,7 +66,7 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(PUBLIC_PATHS).permitAll()
+                        .requestMatchers(publicPaths(properties)).permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
@@ -71,5 +76,11 @@ public class SecurityConfig {
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(accessDeniedHandler));
         return http.build();
+    }
+
+    private static String[] publicPaths(SecurityProperties properties) {
+        List<String> paths = new ArrayList<>(PUBLIC_PATHS);
+        paths.addAll(properties.extraPublicPaths());
+        return paths.toArray(String[]::new);
     }
 }
