@@ -1,0 +1,5 @@
+# Shared by unit and integration tests (activated with @ActiveProfiles("test")).
+simbg:
+  security:
+    jwt-secret: test-only-jwt-secret-for-simbg-0123456789
+    api-key: test-only-api-key
