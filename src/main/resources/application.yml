@@ -56,6 +56,12 @@ simbg:
   client:
     connect-timeout: ${CLIENT_CONNECT_TIMEOUT:2s}
     read-timeout: ${CLIENT_READ_TIMEOUT:5s}
+    # After 5+ calls with >= 50% failures, fail fast with 503 for 10 s, then try again.
+    circuit-breaker:
+      failure-rate-threshold: 50
+      sliding-window-size: 10
+      minimum-number-of-calls: 5
+      wait-duration-in-open-state: 10s
     services:
       profile: ${PROFILE_BASE_URL:http://localhost:8080}
       mbg2: ${MBG2_BASE_URL:http://localhost:8082}

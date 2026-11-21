@@ -4,64 +4,72 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
+import id.ac.ui.cs.apap.simbg5.observability.RequestIds;
 import id.ac.ui.cs.apap.simbg5.security.ApiKeyAuthenticationFilter;
-import id.ac.ui.cs.apap.simbg5.security.SecurityProperties;
-import java.net.InetSocketAddress;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.ConcurrentHashMap;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 import org.springframework.web.client.ResourceAccessException;
 
 class InternalApiClientFactoryTest {
 
-    private static final SecurityProperties SECURITY = new SecurityProperties(
-            "x".repeat(32), "shared-key", "401", "403", "Unauthorized", List.of());
+    private final Map<String, String> received = new ConcurrentHashMap<>();
+    private HttpServer server;
 
-    private static InternalApiClientFactory factoryFor(String baseUrl) {
-        var clientProperties = new ClientProperties(
-                Duration.ofMillis(500), Duration.ofMillis(500), Map.of("peer", URI.create(baseUrl)));
-        return new InternalApiClientFactory(clientProperties, SECURITY);
-    }
-
-    @Test
-    void rejectsUnknownService() {
-        assertThatThrownBy(() -> factoryFor("http://localhost:1").forService("missing"))
-                .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void sendsApiKeyToConfiguredBaseUrl() throws Exception {
-        AtomicReference<String> receivedKey = new AtomicReference<>();
-        HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
-        server.createContext("/api/internal/ping", exchange -> {
-            receivedKey.set(exchange.getRequestHeaders().getFirst(ApiKeyAuthenticationFilter.HEADER));
-            byte[] body = "pong".getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(200, body.length);
-            exchange.getResponseBody().write(body);
-            exchange.close();
-        });
-        server.start();
-        try {
-            String baseUrl = "http://localhost:" + server.getAddress().getPort();
-            String body = factoryFor(baseUrl).forService("peer")
-                    .get().uri("/api/internal/ping").retrieve().body(String.class);
-
-            assertThat(body).isEqualTo("pong");
-            assertThat(receivedKey.get()).isEqualTo("shared-key");
-        } finally {
+    @AfterEach
+    void tearDown() {
+        MDC.clear();
+        if (server != null) {
             server.stop(0);
         }
     }
 
+    private InternalApiClientFactory factory() throws Exception {
+        server = ClientTestSupport.server(200, exchange -> exchange.getRequestHeaders()
+                .forEach((name, values) -> received.put(name.toLowerCase(), values.getFirst())));
+        return new InternalApiClientFactory(ClientTestSupport.properties(ClientTestSupport.url(server)),
+                ClientTestSupport.SECURITY);
+    }
+
+    @Test
+    void rejectsUnknownService() throws Exception {
+        assertThatThrownBy(() -> factory().forService("missing")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void reusesOneClientPerService() throws Exception {
+        InternalApiClientFactory factory = factory();
+
+        assertThat(factory.forService("peer")).isSameAs(factory.forService("peer"));
+    }
+
+    @Test
+    void sendsApiKeyAndForwardsRequestId() throws Exception {
+        InternalApiClientFactory factory = factory();
+        MDC.put(RequestIds.MDC_KEY, "req-123");
+
+        String body = factory.forService("peer").get().uri("/api/internal/ping").retrieve().body(String.class);
+
+        assertThat(body).isEqualTo("pong");
+        assertThat(received).containsEntry(ApiKeyAuthenticationFilter.HEADER.toLowerCase(), "shared-key")
+                .containsEntry(RequestIds.HEADER.toLowerCase(), "req-123");
+    }
+
+    @Test
+    void omitsRequestIdOutsideARequest() throws Exception {
+        factory().forService("peer").get().uri("/x").retrieve().toBodilessEntity();
+
+        assertThat(received).doesNotContainKey(RequestIds.HEADER.toLowerCase());
+    }
+
     @Test
     void surfacesUnreachableServiceAsResourceAccessException() {
-        var client = factoryFor("http://localhost:1").forService("peer");
+        var factory = new InternalApiClientFactory(ClientTestSupport.properties("http://localhost:1"),
+                ClientTestSupport.SECURITY);
 
-        assertThatThrownBy(() -> client.get().uri("/x").retrieve().body(String.class))
+        assertThatThrownBy(() -> factory.forService("peer").get().uri("/x").retrieve().body(String.class))
                 .isInstanceOf(ResourceAccessException.class);
     }
 }
