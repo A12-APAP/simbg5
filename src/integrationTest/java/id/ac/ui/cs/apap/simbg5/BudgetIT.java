@@ -8,9 +8,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import id.ac.ui.cs.apap.simbg5.client.Mbg2Client;
-import id.ac.ui.cs.apap.simbg5.dto.SekolahResponse;
+import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.exception.ServiceUnavailableException;
-import id.ac.ui.cs.apap.simbg5.repository.AnggaranRepository;
+import id.ac.ui.cs.apap.simbg5.repository.BudgetRepository;
 import id.ac.ui.cs.apap.simbg5.support.JwtTestTokens;
 import java.util.List;
 import java.util.Optional;
@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.ResultActions;
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
-class AnggaranIT {
+class BudgetIT {
 
     private static final String URL = "/api/anggaran";
     private static final String AUTH = HttpHeaders.AUTHORIZATION;
@@ -39,13 +39,13 @@ class AnggaranIT {
             {"sekolahId":"SKL0001","startPeriod":"2026-11-01","endPeriod":"2026-11-01",
             "totalAnggaran":9223372036854775807,"status":"AKTIF","description":"Anggaran sekolah"}
             """;
-    private static final SekolahResponse SCHOOL = new SekolahResponse("SKL0001", "SD Satu", "SD", "Jalan A");
+    private static final SchoolResponseDTO SCHOOL = new SchoolResponseDTO("SKL0001", "SD Satu", "SD", "Jalan A");
 
     @Autowired
     private MockMvc mvc;
 
     @Autowired
-    private AnggaranRepository budgets;
+    private BudgetRepository budgets;
 
     @MockitoBean
     private Mbg2Client mbg2;
@@ -59,9 +59,9 @@ class AnggaranIT {
 
         var stored = budgets.findAll().getFirst();
         assertThat(stored.getId()).matches("ANG[0-9]{4,}");
-        assertThat(stored.getSekolahId()).isEqualTo(SCHOOL.id());
+        assertThat(stored.getSchoolId()).isEqualTo(SCHOOL.id());
         assertThat(stored.getCreatedAt()).isEqualTo(stored.getUpdatedAt());
-        assertThat(stored.getTotalAnggaran()).isEqualTo(Long.MAX_VALUE);
+        assertThat(stored.getTotalBudget()).isEqualTo(Long.MAX_VALUE);
         assertThat(budgets.count()).isEqualTo(before + 1);
 
         mvc.perform(get(URL).header(AUTH, ADMIN)).andExpect(status().isOk())

@@ -8,16 +8,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import id.ac.ui.cs.apap.simbg5.client.MaterialCatalog;
 import id.ac.ui.cs.apap.simbg5.client.Mbg2Client;
-import id.ac.ui.cs.apap.simbg5.dto.AnggaranRequest;
-import id.ac.ui.cs.apap.simbg5.dto.BudgetComponentRequest;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos;
-import id.ac.ui.cs.apap.simbg5.dto.SekolahResponse;
-import id.ac.ui.cs.apap.simbg5.model.AnggaranStatus;
+import id.ac.ui.cs.apap.simbg5.dto.AddBudgetRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.AddBudgetComponentRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimItemRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ChangeClaimStatusRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimItemResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
+import id.ac.ui.cs.apap.simbg5.model.BudgetStatus;
 import id.ac.ui.cs.apap.simbg5.model.ClaimStatus;
 import id.ac.ui.cs.apap.simbg5.model.RateBasis;
 import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
 import id.ac.ui.cs.apap.simbg5.security.Role;
-import id.ac.ui.cs.apap.simbg5.service.AnggaranService;
+import id.ac.ui.cs.apap.simbg5.service.BudgetService;
 import id.ac.ui.cs.apap.simbg5.service.BudgetComponentService;
 import id.ac.ui.cs.apap.simbg5.service.ClaimService;
 import id.ac.ui.cs.apap.simbg5.support.JwtTestTokens;
@@ -50,7 +53,7 @@ class ClaimItemDeletionIT {
     @Autowired
     private MockMvc mvc;
     @Autowired
-    private AnggaranService budgets;
+    private BudgetService budgets;
     @Autowired
     private BudgetComponentService components;
     @Autowired
@@ -66,12 +69,13 @@ class ClaimItemDeletionIT {
     @BeforeEach
     void createBudgetAndComponent() {
         when(mbg2.findSekolah(SCHOOL_ID))
-                .thenReturn(Optional.of(new SekolahResponse(SCHOOL_ID, "SD Satu", "SD", "Jalan A")));
+                .thenReturn(Optional.of(new SchoolResponseDTO(SCHOOL_ID, "SD Satu", "SD", "Jalan A")));
         when(catalog.findById(MATERIAL)).thenReturn(Optional.of(new MaterialCatalog.Material("Test material", true)));
-        budgetId = budgets.create(new AnggaranRequest(SCHOOL_ID, DATE, DATE, BigDecimal.valueOf(100),
-                AnggaranStatus.AKTIF, null)).id();
-        componentId = components.create(budgetId, new BudgetComponentRequest(MATERIAL, BigDecimal.valueOf(100),
-                BigDecimal.TEN, RateBasis.TOTAL, null)).id();
+        budgetId = budgets.createBudget(new AddBudgetRequestDTO(SCHOOL_ID, DATE, DATE, BigDecimal.valueOf(100),
+                BudgetStatus.AKTIF, null)).id();
+        var request = new AddBudgetComponentRequestDTO(MATERIAL, BigDecimal.valueOf(100),
+                BigDecimal.TEN, RateBasis.TOTAL, null);
+        componentId = components.addBudgetComponent(budgetId, request).id();
     }
 
     @Test
@@ -82,7 +86,7 @@ class ClaimItemDeletionIT {
 
         deleteItem(claimId, removed.id(), "ADMIN").andExpect(status().isOk());
 
-        var draft = claims.detail(ADMIN, claimId);
+        var draft = claims.getClaimById(ADMIN, claimId);
         assertThat(draft.totalClaim()).isEqualTo(40);
         assertThat(draft.items()).containsExactly(retained);
         assertThat(addItem(newDraft(), 60).amount()).isEqualTo(60);
@@ -92,34 +96,35 @@ class ClaimItemDeletionIT {
     void deletionOutsideDraftReturnsConflictAndPreservesClaim() throws Exception {
         String claimId = newDraft();
         var item = addItem(claimId, 60);
-        var submitted = claims.process(ADMIN, claimId, new ClaimDtos.StatusRequest(ClaimStatus.DIAJUKAN, null));
+        var submitted =
+                claims.changeStatus(ADMIN, claimId, new ChangeClaimStatusRequestDTO(ClaimStatus.DIAJUKAN, null));
 
         deleteItem(claimId, item.id(), "ADMIN").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409));
 
-        assertThat(claims.detail(ADMIN, claimId)).isEqualTo(submitted);
+        assertThat(claims.getClaimById(ADMIN, claimId)).isEqualTo(submitted);
     }
 
     @Test
     void deletionEnforcesClaimAndItemScopeWithoutChangingEitherClaim() throws Exception {
         String claimId = newDraft();
         var item = addItem(claimId, 60);
-        var original = claims.detail(ADMIN, claimId);
-        var other = claims.detail(ADMIN, newDraft());
+        var original = claims.getClaimById(ADMIN, claimId);
+        var other = claims.getClaimById(ADMIN, newDraft());
 
         deleteItem(claimId, item.id(), "KEPALA_SPPG").andExpect(status().isNotFound());
         deleteItem(other.id(), item.id(), "ADMIN").andExpect(status().isNotFound());
 
-        assertThat(claims.detail(ADMIN, claimId)).isEqualTo(original);
-        assertThat(claims.detail(ADMIN, other.id())).isEqualTo(other);
+        assertThat(claims.getClaimById(ADMIN, claimId)).isEqualTo(original);
+        assertThat(claims.getClaimById(ADMIN, other.id())).isEqualTo(other);
     }
 
     private String newDraft() {
-        return claims.create(ADMIN, new ClaimDtos.Create(budgetId, DATE, null)).id();
+        return claims.createClaim(ADMIN, new AddClaimRequestDTO(budgetId, DATE, null)).id();
     }
 
-    private ClaimDtos.Item addItem(String claimId, int amount) {
-        return claims.addItem(ADMIN, claimId, new ClaimDtos.ItemRequest(componentId, "Test item",
+    private ClaimItemResponseDTO addItem(String claimId, int amount) {
+        return claims.addItem(ADMIN, claimId, new AddClaimItemRequestDTO(componentId, "Test item",
                 BigDecimal.valueOf(amount), BigDecimal.ONE));
     }
 

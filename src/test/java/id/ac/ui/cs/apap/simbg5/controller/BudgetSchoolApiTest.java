@@ -14,15 +14,15 @@ import id.ac.ui.cs.apap.simbg5.config.JwtConfig;
 import id.ac.ui.cs.apap.simbg5.config.SecurityConfig;
 import id.ac.ui.cs.apap.simbg5.config.TimeConfig;
 import id.ac.ui.cs.apap.simbg5.config.WebConfig;
-import id.ac.ui.cs.apap.simbg5.dto.SekolahResponse;
+import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.exception.ServiceUnavailableException;
-import id.ac.ui.cs.apap.simbg5.repository.AnggaranRepository;
+import id.ac.ui.cs.apap.simbg5.repository.BudgetRepository;
 import id.ac.ui.cs.apap.simbg5.repository.BudgetComponentRepository;
 import id.ac.ui.cs.apap.simbg5.repository.SequenceIdGenerator;
 import id.ac.ui.cs.apap.simbg5.security.BaseResponseWriter;
 import id.ac.ui.cs.apap.simbg5.security.SecurityProperties;
-import id.ac.ui.cs.apap.simbg5.service.AnggaranService;
-import id.ac.ui.cs.apap.simbg5.service.SekolahService;
+import id.ac.ui.cs.apap.simbg5.service.BudgetServiceImpl;
+import id.ac.ui.cs.apap.simbg5.service.SchoolServiceImpl;
 import id.ac.ui.cs.apap.simbg5.support.JwtTestTokens;
 import java.util.List;
 import java.util.Optional;
@@ -39,12 +39,12 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest({AnggaranController.class, SekolahController.class})
+@WebMvcTest({BudgetController.class, SchoolController.class})
 @Import({SecurityConfig.class, JwtConfig.class, WebConfig.class, BaseResponseWriter.class,
-        AnggaranService.class, SekolahService.class, TimeConfig.class})
+        BudgetServiceImpl.class, SchoolServiceImpl.class, TimeConfig.class})
 @EnableConfigurationProperties({SecurityProperties.class, CorsProperties.class})
 @ActiveProfiles("test")
-class AnggaranSekolahApiTest {
+class BudgetSchoolApiTest {
 
     private static final String BUDGET = "/api/anggaran";
     private static final String SCHOOL = "/api/sekolah";
@@ -53,7 +53,7 @@ class AnggaranSekolahApiTest {
     private static final String COORDINATOR = JwtTestTokens.bearer("KOORDINATOR_BGN");
     private static final String HEAD = JwtTestTokens.bearer("KEPALA_SPPG");
     private static final String OTHER = JwtTestTokens.bearer("AHLI_GIZI");
-    private static final SekolahResponse SEED = new SekolahResponse("SKL0001", "SD Satu", "SD", "Jalan Merdeka");
+    private static final SchoolResponseDTO SEED = new SchoolResponseDTO("SKL0001", "SD Satu", "SD", "Jalan Merdeka");
 
     @Autowired
     private MockMvc mvc;
@@ -62,7 +62,7 @@ class AnggaranSekolahApiTest {
     private Mbg2Client mbg2;
 
     @MockitoBean
-    private AnggaranRepository budgets;
+    private BudgetRepository budgets;
 
     @MockitoBean
     private BudgetComponentRepository components;

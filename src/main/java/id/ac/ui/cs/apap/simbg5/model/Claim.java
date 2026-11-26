@@ -16,14 +16,14 @@ public class Claim {
     @Id
     private String id;
 
-    @Column(nullable = false, updatable = false)
-    private String anggaranId;
+    @Column(name = "anggaran_id", nullable = false, updatable = false)
+    private String budgetId;
 
     @Column(nullable = false)
     private LocalDate claimDate;
 
-    @Column(nullable = false)
-    private long totalClaim;
+    @Column(name = "total_claim", nullable = false)
+    private long totalAmount;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -36,7 +36,8 @@ public class Claim {
 
     private String approvedBy;
     private OffsetDateTime approvedAt;
-    private String rejectedReason;
+    @Column(name = "rejected_reason")
+    private String rejectionReason;
     private int rejectionCount;
     private String description;
     private OffsetDateTime createdAt;
@@ -45,10 +46,10 @@ public class Claim {
     protected Claim() {
     }
 
-    public Claim(String id, String anggaranId, LocalDate claimDate, String description,
+    public Claim(String id, String budgetId, LocalDate claimDate, String description,
                  String submittedBy, OffsetDateTime now) {
         this.id = id;
-        this.anggaranId = anggaranId;
+        this.budgetId = budgetId;
         this.claimDate = claimDate;
         this.description = description;
         this.status = ClaimStatus.DRAFT;
@@ -64,7 +65,7 @@ public class Claim {
     }
 
     public void recalculate(long total, OffsetDateTime now) {
-        totalClaim = total;
+        totalAmount = total;
         updatedAt = now;
     }
 
@@ -84,13 +85,13 @@ public class Claim {
     }
 
     public void reject(String reason, OffsetDateTime now) {
-        rejectedReason = reason;
+        rejectionReason = reason;
         rejectionCount++;
         changeStatus(ClaimStatus.DITOLAK, now);
     }
 
     public void reopen(OffsetDateTime now) {
-        rejectedReason = null;
+        rejectionReason = null;
         changeStatus(ClaimStatus.DRAFT, now);
     }
 

@@ -1,7 +1,7 @@
 package id.ac.ui.cs.apap.simbg5.service;
 
 import id.ac.ui.cs.apap.simbg5.client.Mbg2Client;
-import id.ac.ui.cs.apap.simbg5.dto.SekolahResponse;
+import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.exception.ForbiddenException;
 import id.ac.ui.cs.apap.simbg5.exception.NotFoundException;
 import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
@@ -10,20 +10,22 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 
 @Service
-public class SekolahService {
+public class SchoolServiceImpl implements SchoolService {
 
     private final Mbg2Client mbg2;
 
-    public SekolahService(Mbg2Client mbg2) {
+    public SchoolServiceImpl(Mbg2Client mbg2) {
         this.mbg2 = mbg2;
     }
 
-    public List<SekolahResponse> list(CurrentUser user) {
+    @Override
+    public List<SchoolResponseDTO> getAllSchool(CurrentUser user) {
         requireSchoolScope(user);
         return mbg2.listSekolah();
     }
 
-    public SekolahResponse detail(CurrentUser user, String id) {
+    @Override
+    public SchoolResponseDTO getSchoolById(CurrentUser user, String id) {
         requireSchoolScope(user);
         return mbg2.findSekolah(id).orElseThrow(() -> new NotFoundException("Sekolah tidak ditemukan"));
     }

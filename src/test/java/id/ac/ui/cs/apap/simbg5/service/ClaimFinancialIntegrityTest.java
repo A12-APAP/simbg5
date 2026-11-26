@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ItemRequest;
+import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimItemRequestDTO;
 import id.ac.ui.cs.apap.simbg5.exception.BadRequestException;
 import id.ac.ui.cs.apap.simbg5.exception.ConflictException;
 import id.ac.ui.cs.apap.simbg5.model.BudgetComponent;
@@ -74,8 +74,8 @@ class ClaimFinancialIntegrityTest {
         assertThatThrownBy(() -> finance.validateUpdate(COMPONENT, 60, 14)).isInstanceOf(BadRequestException.class);
     }
 
-    private static ItemRequest request(String quantity, String price) {
-        return new ItemRequest(COMPONENT, "Item", new BigDecimal(quantity), new BigDecimal(price));
+    private static AddClaimItemRequestDTO request(String quantity, String price) {
+        return new AddClaimItemRequestDTO(COMPONENT, "Item", new BigDecimal(quantity), new BigDecimal(price));
     }
 
     private static ClaimItemRepository.Usage usage(long amount, long rate) {

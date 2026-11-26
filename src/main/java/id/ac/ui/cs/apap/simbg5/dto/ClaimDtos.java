@@ -16,7 +16,7 @@ public final class ClaimDtos {
     private ClaimDtos() {
     }
 
-    public record Create(
+    public record AddClaimRequestDTO(
             @NotBlank @Size(max = 24) String anggaranId,
             @NotNull LocalDate claimDate,
             @Size(max = 255) String description) {
@@ -27,7 +27,7 @@ public final class ClaimDtos {
         }
     }
 
-    public record Edit(@NotNull LocalDate claimDate, @Size(max = 255) String description) {
+    public record UpdateClaimRequestDTO(@NotNull LocalDate claimDate, @Size(max = 255) String description) {
 
         @JsonAnySetter
         void rejectUnknownField(String name, Object value) {
@@ -35,7 +35,7 @@ public final class ClaimDtos {
         }
     }
 
-    public record ItemRequest(
+    public record AddClaimItemRequestDTO(
             @NotBlank @Size(max = 24) String budgetComponentId,
             @NotBlank @Size(max = 255) String description,
             @NotNull @Positive BigDecimal quantity,
@@ -47,23 +47,25 @@ public final class ClaimDtos {
         }
     }
 
-    public record StatusRequest(@NotNull ClaimStatus status, @Size(max = 255) String rejectedReason) {
+    public record ChangeClaimStatusRequestDTO(@NotNull ClaimStatus status, @Size(max = 255) String rejectedReason) {
     }
 
-    public record Summary(String id, String anggaranId, LocalDate claimDate, long totalClaim, ClaimStatus status) {
+    public record ClaimResponseDTO(String id, String anggaranId, LocalDate claimDate, long totalClaim,
+            ClaimStatus status) {
     }
 
-    public record Item(String id, String budgetComponentId, String description, int quantity,
+    public record ClaimItemResponseDTO(String id, String budgetComponentId, String description, int quantity,
                        long unitPrice, long amount) {
     }
 
-    public record History(ClaimStatus status, String actorId, String reason, OffsetDateTime occurredAt) {
+    public record ClaimStatusLogResponseDTO(ClaimStatus status, String actorId, String reason,
+            OffsetDateTime occurredAt) {
     }
 
-    public record Detail(
+    public record ClaimDetailResponseDTO(
             String id, String anggaranId, LocalDate claimDate, long totalClaim, ClaimStatus status,
             String description, String submittedBy, OffsetDateTime submittedAt, String approvedBy,
             OffsetDateTime approvedAt, String rejectedReason, int rejectionCount, OffsetDateTime createdAt,
-            OffsetDateTime updatedAt, List<Item> items, List<History> statusHistory) {
+            OffsetDateTime updatedAt, List<ClaimItemResponseDTO> items, List<ClaimStatusLogResponseDTO> statusHistory) {
     }
 }

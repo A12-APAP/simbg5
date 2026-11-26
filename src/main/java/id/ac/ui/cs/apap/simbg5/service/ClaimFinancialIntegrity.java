@@ -1,6 +1,6 @@
 package id.ac.ui.cs.apap.simbg5.service;
 
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ItemRequest;
+import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimItemRequestDTO;
 import id.ac.ui.cs.apap.simbg5.exception.BadRequestException;
 import id.ac.ui.cs.apap.simbg5.exception.ConflictException;
 import id.ac.ui.cs.apap.simbg5.model.BudgetComponent;
@@ -23,7 +23,7 @@ public class ClaimFinancialIntegrity implements ComponentUsagePolicy {
         this.components = components;
     }
 
-    Line validateLine(String budgetId, ItemRequest request, String excludedId) {
+    Line validateLine(String budgetId, AddClaimItemRequestDTO request, String excludedId) {
         var component = component(budgetId, request.budgetComponentId());
         final int quantity;
         final long price;
@@ -48,12 +48,12 @@ public class ClaimFinancialIntegrity implements ComponentUsagePolicy {
         long total = 0L;
         for (var item : claimItems) {
             String componentId = item.getBudgetComponentId();
-            var component = byId.computeIfAbsent(componentId, id -> component(claim.getAnggaranId(), id));
+            var component = byId.computeIfAbsent(componentId, id -> component(claim.getBudgetId(), id));
             long amount = checkedAmount(component, item);
             total = replaceTotal(total, 0L, amount);
             allocations.merge(componentId, amount, (previous, added) -> replaceTotal(previous, 0L, added));
         }
-        if (total != claim.getTotalClaim()) {
+        if (total != claim.getTotalAmount()) {
             throw new ConflictException("Total klaim tidak sesuai dengan jumlah item");
         }
         allocations.forEach((id, amount) -> verifyCapacity(byId.get(id).getAllocatedAmount(), amount,

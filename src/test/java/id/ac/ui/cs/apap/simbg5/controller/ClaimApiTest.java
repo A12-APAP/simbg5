@@ -18,7 +18,7 @@ import id.ac.ui.cs.apap.simbg5.config.CorsProperties;
 import id.ac.ui.cs.apap.simbg5.config.JwtConfig;
 import id.ac.ui.cs.apap.simbg5.config.SecurityConfig;
 import id.ac.ui.cs.apap.simbg5.config.WebConfig;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos;
+import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ChangeClaimStatusRequestDTO;
 import id.ac.ui.cs.apap.simbg5.model.ClaimStatus;
 import id.ac.ui.cs.apap.simbg5.security.BaseResponseWriter;
 import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
@@ -110,12 +110,21 @@ class ClaimApiTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = ClaimStatus.class, names = {"DIVERIFIKASI", "DRAFT", "DIBATALKAN"})
-    void deniesUnconfirmedTransitionsForEveryClaimRole(ClaimStatus target) throws Exception {
-        for (var token : new String[]{ADMIN, COORDINATOR, HEAD}) {
-            changeStatus(token, target.name()).andExpect(status().isForbidden());
-        }
-        verifyNoInteractions(claims);
+    @EnumSource(value = ClaimStatus.class, names = {"DRAFT", "DIBATALKAN"})
+    void routesOwnerTransitionsThroughTheSubmitterRoles(ClaimStatus target) throws Exception {
+        changeStatus(COORDINATOR, target.name()).andExpect(status().isForbidden());
+        changeStatus(ADMIN, target.name()).andExpect(status().isOk());
+        changeStatus(HEAD, target.name()).andExpect(status().isOk());
+        verify(claims, times(2)).changeStatus(any(), eq(ID), eq(new ChangeClaimStatusRequestDTO(target, null)));
+    }
+
+    @Test
+    void verificationRequiresAProcessorRole() throws Exception {
+        changeStatus(HEAD, "DIVERIFIKASI").andExpect(status().isForbidden());
+        changeStatus(ADMIN, "DIVERIFIKASI").andExpect(status().isOk());
+        changeStatus(COORDINATOR, "DIVERIFIKASI").andExpect(status().isOk());
+        verify(claims, times(2)).changeStatus(any(), eq(ID),
+                eq(new ChangeClaimStatusRequestDTO(ClaimStatus.DIVERIFIKASI, null)));
     }
 
     @Test
@@ -136,9 +145,9 @@ class ClaimApiTest {
         changeStatus(COORDINATOR, "DISETUJUI").andExpect(status().isOk());
         changeStatus(ADMIN, "DITOLAK").andExpect(status().isOk());
         var user = ArgumentCaptor.forClass(CurrentUser.class);
-        verify(claims).create(user.capture(), any());
+        verify(claims).createClaim(user.capture(), any());
         assertThat(user.getValue().id()).isEqualTo(JwtTestTokens.USER_ID);
-        verify(claims).process(any(), eq(ID), eq(new ClaimDtos.StatusRequest(ClaimStatus.DISETUJUI, null)));
+        verify(claims).changeStatus(any(), eq(ID), eq(new ChangeClaimStatusRequestDTO(ClaimStatus.DISETUJUI, null)));
     }
 
     private org.springframework.test.web.servlet.ResultActions changeStatus(String token, String status)

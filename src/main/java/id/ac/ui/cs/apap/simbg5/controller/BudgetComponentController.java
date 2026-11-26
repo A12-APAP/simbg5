@@ -1,8 +1,8 @@
 package id.ac.ui.cs.apap.simbg5.controller;
 
 import id.ac.ui.cs.apap.simbg5.dto.BaseResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.BudgetComponentRequest;
-import id.ac.ui.cs.apap.simbg5.dto.BudgetComponentResponse;
+import id.ac.ui.cs.apap.simbg5.dto.AddBudgetComponentRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.BudgetComponentResponseDTO;
 import id.ac.ui.cs.apap.simbg5.service.BudgetComponentService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -31,25 +31,28 @@ public class BudgetComponentController {
     }
 
     @GetMapping
-    public BaseResponseDTO<List<BudgetComponentResponse>> list(@PathVariable String anggaranId) {
-        return BaseResponseDTO.ok(components.list(anggaranId));
+    public BaseResponseDTO<List<BudgetComponentResponseDTO>> getBudgetComponentsByBudgetId(
+            @PathVariable String anggaranId) {
+        return BaseResponseDTO.ok(components.getBudgetComponentsByBudgetId(anggaranId));
     }
 
     @GetMapping("/{id}")
-    public BaseResponseDTO<BudgetComponentResponse> detail(@PathVariable String anggaranId, @PathVariable String id) {
-        return BaseResponseDTO.ok(components.detail(anggaranId, id));
+    public BaseResponseDTO<BudgetComponentResponseDTO> getBudgetComponentById(
+            @PathVariable String anggaranId, @PathVariable String id) {
+        return BaseResponseDTO.ok(components.getBudgetComponentById(anggaranId, id));
     }
 
     @PostMapping
-    public ResponseEntity<BaseResponseDTO<BudgetComponentResponse>> create(
-            @PathVariable String anggaranId, @Valid @RequestBody BudgetComponentRequest request) {
+    public ResponseEntity<BaseResponseDTO<BudgetComponentResponseDTO>> addBudgetComponent(
+            @PathVariable String anggaranId, @Valid @RequestBody AddBudgetComponentRequestDTO request) {
         return BaseResponseDTO.of(HttpStatus.CREATED, "Komponen anggaran berhasil dibuat",
-                components.create(anggaranId, request)).toResponseEntity();
+                components.addBudgetComponent(anggaranId, request)).toResponseEntity();
     }
 
     @PutMapping("/{id}")
-    public BaseResponseDTO<BudgetComponentResponse> update(@PathVariable String anggaranId, @PathVariable String id,
-                                                           @Valid @RequestBody BudgetComponentRequest request) {
-        return BaseResponseDTO.ok(components.update(anggaranId, id, request));
+    public BaseResponseDTO<BudgetComponentResponseDTO> updateBudgetComponent(
+            @PathVariable String anggaranId, @PathVariable String id,
+                                                           @Valid @RequestBody AddBudgetComponentRequestDTO request) {
+        return BaseResponseDTO.ok(components.updateBudgetComponent(anggaranId, id, request));
     }
 }

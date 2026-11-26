@@ -1,9 +1,9 @@
 package id.ac.ui.cs.apap.simbg5.controller;
 
 import id.ac.ui.cs.apap.simbg5.dto.BaseResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.SekolahResponse;
+import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
-import id.ac.ui.cs.apap.simbg5.service.SekolahService;
+import id.ac.ui.cs.apap.simbg5.service.SchoolService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,21 +16,21 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/sekolah")
 @Tag(name = "Sekolah")
 @PreAuthorize("hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG')")
-public class SekolahController {
+public class SchoolController {
 
-    private final SekolahService schools;
+    private final SchoolService schools;
 
-    public SekolahController(SekolahService schools) {
+    public SchoolController(SchoolService schools) {
         this.schools = schools;
     }
 
     @GetMapping
-    public BaseResponseDTO<List<SekolahResponse>> list(CurrentUser user) {
-        return BaseResponseDTO.ok(schools.list(user));
+    public BaseResponseDTO<List<SchoolResponseDTO>> getAllSchool(CurrentUser user) {
+        return BaseResponseDTO.ok(schools.getAllSchool(user));
     }
 
     @GetMapping("/{id}")
-    public BaseResponseDTO<SekolahResponse> detail(CurrentUser user, @PathVariable String id) {
-        return BaseResponseDTO.ok(schools.detail(user, id));
+    public BaseResponseDTO<SchoolResponseDTO> getSchoolById(CurrentUser user, @PathVariable String id) {
+        return BaseResponseDTO.ok(schools.getSchoolById(user, id));
     }
 }

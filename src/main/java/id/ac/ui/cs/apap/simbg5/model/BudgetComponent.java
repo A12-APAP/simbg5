@@ -21,7 +21,7 @@ public class BudgetComponent {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "anggaran_id", nullable = false, updatable = false)
-    private Anggaran budget;
+    private Budget budget;
 
     @Column(nullable = false, length = 64)
     private String materialId;
@@ -50,7 +50,7 @@ public class BudgetComponent {
     protected BudgetComponent() {
     }
 
-    public BudgetComponent(String id, Anggaran budget, OffsetDateTime now) {
+    public BudgetComponent(String id, Budget budget, OffsetDateTime now) {
         this.id = id;
         this.budget = budget;
         this.createdAt = now;

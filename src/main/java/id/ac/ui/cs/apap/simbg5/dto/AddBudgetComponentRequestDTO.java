@@ -8,7 +8,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
-public record BudgetComponentRequest(
+public record AddBudgetComponentRequestDTO(
         @NotBlank @Size(max = 64) String materialId,
         @NotNull @Positive BigDecimal allocatedAmount,
         @NotNull @PositiveOrZero BigDecimal maxRate,

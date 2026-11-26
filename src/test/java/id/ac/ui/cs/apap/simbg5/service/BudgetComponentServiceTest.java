@@ -11,15 +11,15 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import id.ac.ui.cs.apap.simbg5.client.MaterialCatalog;
-import id.ac.ui.cs.apap.simbg5.dto.BudgetComponentRequest;
+import id.ac.ui.cs.apap.simbg5.dto.AddBudgetComponentRequestDTO;
 import id.ac.ui.cs.apap.simbg5.exception.BadRequestException;
 import id.ac.ui.cs.apap.simbg5.exception.NotFoundException;
 import id.ac.ui.cs.apap.simbg5.exception.ServiceUnavailableException;
-import id.ac.ui.cs.apap.simbg5.model.Anggaran;
-import id.ac.ui.cs.apap.simbg5.model.AnggaranStatus;
+import id.ac.ui.cs.apap.simbg5.model.Budget;
+import id.ac.ui.cs.apap.simbg5.model.BudgetStatus;
 import id.ac.ui.cs.apap.simbg5.model.BudgetComponent;
 import id.ac.ui.cs.apap.simbg5.model.RateBasis;
-import id.ac.ui.cs.apap.simbg5.repository.AnggaranRepository;
+import id.ac.ui.cs.apap.simbg5.repository.BudgetRepository;
 import id.ac.ui.cs.apap.simbg5.repository.BudgetComponentRepository;
 import id.ac.ui.cs.apap.simbg5.repository.SequenceIdGenerator;
 import java.math.BigDecimal;
@@ -43,14 +43,14 @@ class BudgetComponentServiceTest {
     private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-11-26T09:00:00+07:00");
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-26T02:00:00Z"), ZoneOffset.UTC);
 
-    private final AnggaranRepository budgets = mock(AnggaranRepository.class);
+    private final BudgetRepository budgets = mock(BudgetRepository.class);
     private final BudgetComponentRepository components = mock(BudgetComponentRepository.class);
     private final SequenceIdGenerator ids = mock(SequenceIdGenerator.class);
     private final MaterialCatalog catalog = mock(MaterialCatalog.class);
     private final ComponentUsagePolicy usage = mock(ComponentUsagePolicy.class);
     private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
     private final SimpleTransactionStatus status = new SimpleTransactionStatus();
-    private final BudgetComponentService service = new BudgetComponentService(budgets, components, ids,
+    private final BudgetComponentService service = new BudgetComponentServiceImpl(budgets, components, ids,
             Optional.of(catalog), Optional.of(usage), CLOCK, transactions);
 
     @BeforeEach
@@ -66,7 +66,7 @@ class BudgetComponentServiceTest {
         when(transactions.getTransaction(any())).thenReturn(status);
         when(ids.next("BGC", "budget_component_id_seq")).thenReturn("BGC0001");
         when(components.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        var result = service.create(BUDGET, request(Long.toString(Long.MAX_VALUE), "0"));
+        var result = service.addBudgetComponent(BUDGET, request(Long.toString(Long.MAX_VALUE), "0"));
         assertThat(result.id()).isEqualTo("BGC0001");
         assertThat(result.componentName()).isEqualTo("Test material name");
         assertThat(result.allocatedAmount()).isEqualTo(Long.MAX_VALUE);
@@ -79,14 +79,16 @@ class BudgetComponentServiceTest {
     @ParameterizedTest
     @ValueSource(strings = {"0", "-1", "1.5", "9223372036854775808"})
     void rejectsInvalidAllocationBeforeStartingTransaction(String value) {
-        assertThatThrownBy(() -> service.create(BUDGET, request(value, "1"))).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.addBudgetComponent(BUDGET, request(value, "1")))
+                .isInstanceOf(BadRequestException.class);
         verifyNoInteractions(ids, transactions, components);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"-1", "1.5", "9223372036854775808"})
     void rejectsInvalidMaxRateBeforeStartingTransaction(String value) {
-        assertThatThrownBy(() -> service.create(BUDGET, request("1", value))).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.addBudgetComponent(BUDGET, request("1", value)))
+                .isInstanceOf(BadRequestException.class);
         verifyNoInteractions(ids, transactions, components);
     }
 
@@ -95,9 +97,11 @@ class BudgetComponentServiceTest {
         when(catalog.findById(MATERIAL)).thenReturn(Optional.empty())
                 .thenReturn(Optional.of(new MaterialCatalog.Material("Test inactive name", false)))
                 .thenThrow(new ServiceUnavailableException("Timeout"));
-        assertThatThrownBy(() -> service.create(BUDGET, request("1", "0"))).isInstanceOf(NotFoundException.class);
-        assertThatThrownBy(() -> service.create(BUDGET, request("1", "0"))).isInstanceOf(BadRequestException.class);
-        assertThatThrownBy(() -> service.create(BUDGET, request("1", "0")))
+        assertThatThrownBy(() -> service.addBudgetComponent(BUDGET, request("1", "0")))
+                .isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> service.addBudgetComponent(BUDGET, request("1", "0")))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.addBudgetComponent(BUDGET, request("1", "0")))
                 .isInstanceOf(ServiceUnavailableException.class);
         verifyNoInteractions(ids, transactions, components);
     }
@@ -109,11 +113,13 @@ class BudgetComponentServiceTest {
         when(catalog.findById(MATERIAL)).thenReturn(Optional.empty())
                 .thenReturn(Optional.of(new MaterialCatalog.Material("Test inactive name", false)))
                 .thenThrow(new ServiceUnavailableException("Timeout"));
-        BudgetComponentRequest request = request("1", "0");
+        AddBudgetComponentRequestDTO request = request("1", "0");
 
-        assertThatThrownBy(() -> service.update(BUDGET, componentId, request)).isInstanceOf(NotFoundException.class);
-        assertThatThrownBy(() -> service.update(BUDGET, componentId, request)).isInstanceOf(BadRequestException.class);
-        assertThatThrownBy(() -> service.update(BUDGET, componentId, request))
+        assertThatThrownBy(() -> service.updateBudgetComponent(BUDGET, componentId, request))
+                .isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> service.updateBudgetComponent(BUDGET, componentId, request))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.updateBudgetComponent(BUDGET, componentId, request))
                 .isInstanceOf(ServiceUnavailableException.class);
         verify(components, times(3)).existsByIdAndBudget_Id(componentId, BUDGET);
         verifyNoMoreInteractions(components);
@@ -125,7 +131,7 @@ class BudgetComponentServiceTest {
         when(budgets.findByIdForUpdate(BUDGET)).thenReturn(Optional.of(budget(Long.MAX_VALUE)));
         when(components.totalAllocated(BUDGET)).thenReturn(Long.MAX_VALUE);
         when(transactions.getTransaction(any())).thenReturn(status);
-        assertThatThrownBy(() -> service.create(BUDGET, request("1", "0")))
+        assertThatThrownBy(() -> service.addBudgetComponent(BUDGET, request("1", "0")))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("melebihi");
         verify(transactions).rollback(status);
         verifyNoInteractions(ids);
@@ -133,7 +139,7 @@ class BudgetComponentServiceTest {
 
     @Test
     void updateExcludesOldAllocationAndInvokesFutureUsagePolicyUnderLock() {
-        Anggaran budget = budget(100);
+        Budget budget = budget(100);
         var component = new BudgetComponent("BGC0001", budget, NOW.minusDays(1));
         component.update(MATERIAL, "Original", 20, 5, RateBasis.PER_PORSI, null, NOW.minusDays(1));
         when(components.existsByIdAndBudget_Id(component.getId(), BUDGET)).thenReturn(true);
@@ -143,7 +149,7 @@ class BudgetComponentServiceTest {
         when(transactions.getTransaction(any())).thenReturn(status);
         when(components.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        var result = service.update(BUDGET, component.getId(), request("60", "1"));
+        var result = service.updateBudgetComponent(BUDGET, component.getId(), request("60", "1"));
         assertThat(result.allocatedAmount()).isEqualTo(60);
         assertThat(result.componentName()).isEqualTo("Test material name");
         assertThat(result.createdAt()).isEqualTo(NOW.minusDays(1));
@@ -153,13 +159,13 @@ class BudgetComponentServiceTest {
         order.verify(components).saveAndFlush(component);
     }
 
-    private static Anggaran budget(long amount) {
+    private static Budget budget(long amount) {
         var date = LocalDate.of(2026, 11, 26);
-        return new Anggaran(BUDGET, "SKL0001", date, date, amount, AnggaranStatus.AKTIF, null, NOW);
+        return new Budget(BUDGET, "SKL0001", date, date, amount, BudgetStatus.AKTIF, null, NOW);
     }
 
-    private static BudgetComponentRequest request(String amount, String rate) {
-        return new BudgetComponentRequest(MATERIAL, new BigDecimal(amount), new BigDecimal(rate),
+    private static AddBudgetComponentRequestDTO request(String amount, String rate) {
+        return new AddBudgetComponentRequestDTO(MATERIAL, new BigDecimal(amount), new BigDecimal(rate),
                 RateBasis.TOTAL, null);
     }
 }

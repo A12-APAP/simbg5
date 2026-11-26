@@ -1,6 +1,6 @@
 package id.ac.ui.cs.apap.simbg5.model;
 
-public enum AnggaranStatus {
+public enum BudgetStatus {
     AKTIF,
     NONAKTIF
 }

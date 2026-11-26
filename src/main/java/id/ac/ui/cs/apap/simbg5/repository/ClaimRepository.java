@@ -13,6 +13,6 @@ public interface ClaimRepository extends JpaRepository<Claim, String> {
 
     List<Claim> findBySubmittedByOrderByCreatedAtDescIdDesc(String submittedBy);
 
-    @Query("select c.anggaranId from Claim c where c.id = :id")
+    @Query("select c.budgetId from Claim c where c.id = :id")
     Optional<String> findBudgetId(@Param("id") String id);
 }

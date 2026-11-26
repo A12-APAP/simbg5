@@ -6,19 +6,18 @@ import static org.mockito.Mockito.when;
 
 import id.ac.ui.cs.apap.simbg5.client.MaterialCatalog;
 import id.ac.ui.cs.apap.simbg5.client.Mbg2Client;
-import id.ac.ui.cs.apap.simbg5.dto.AnggaranRequest;
-import id.ac.ui.cs.apap.simbg5.dto.AnggaranResponse;
-import id.ac.ui.cs.apap.simbg5.dto.BudgetComponentRequest;
-import id.ac.ui.cs.apap.simbg5.dto.BudgetComponentResponse;
-import id.ac.ui.cs.apap.simbg5.dto.SekolahResponse;
+import id.ac.ui.cs.apap.simbg5.dto.AddBudgetRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.BudgetResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.AddBudgetComponentRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.BudgetComponentResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.exception.BadRequestException;
 import id.ac.ui.cs.apap.simbg5.exception.NotFoundException;
-import id.ac.ui.cs.apap.simbg5.model.AnggaranStatus;
+import id.ac.ui.cs.apap.simbg5.model.BudgetStatus;
 import id.ac.ui.cs.apap.simbg5.model.RateBasis;
-import id.ac.ui.cs.apap.simbg5.service.AnggaranService;
+import id.ac.ui.cs.apap.simbg5.service.BudgetService;
 import id.ac.ui.cs.apap.simbg5.service.BudgetComponentService;
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -46,10 +45,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 class BudgetComponentIT {
 
     private static final String MATERIAL = "test-material";
-    private static final SekolahResponse SCHOOL = new SekolahResponse("SKL0001", "SD Satu", "SD", "Jalan A");
+    private static final SchoolResponseDTO SCHOOL = new SchoolResponseDTO("SKL0001", "SD Satu", "SD", "Jalan A");
 
     @Autowired
-    private AnggaranService budgets;
+    private BudgetService budgets;
 
     @Autowired
     private BudgetComponentService components;
@@ -78,7 +77,7 @@ class BudgetComponentIT {
         String budget = createBudget(100);
         var outcomes = race(() -> create(budget, 60), () -> create(budget, 60));
         assertThat(outcomes).containsExactlyInAnyOrder(true, false);
-        assertThat(components.list(budget)).hasSize(1);
+        assertThat(components.getBudgetComponentsByBudgetId(budget)).hasSize(1);
         assertTotals(budget, 60, 40);
     }
 
@@ -89,7 +88,8 @@ class BudgetComponentIT {
         String second = create(budget, 20).id();
         var outcomes = race(() -> update(budget, first, 60), () -> update(budget, second, 60));
         assertThat(outcomes).containsExactlyInAnyOrder(true, false);
-        assertThat(components.list(budget)).extracting(BudgetComponentResponse::allocatedAmount)
+        assertThat(components.getBudgetComponentsByBudgetId(budget))
+                .extracting(BudgetComponentResponseDTO::allocatedAmount)
                 .containsExactlyInAnyOrder(20L, 60L);
         assertTotals(budget, 80, 20);
     }
@@ -99,7 +99,7 @@ class BudgetComponentIT {
         String locked = createBudget(100);
         String independent = createBudget(100);
         try (var pool = Executors.newFixedThreadPool(2)) {
-            Future<BudgetComponentResponse> blocked;
+            Future<BudgetComponentResponseDTO> blocked;
             var ready = new CountDownLatch(1);
             blocked = new TransactionTemplate(transactions).execute(status -> {
                 jdbc.queryForObject("select id from anggaran where id = ? for update", String.class, locked);
@@ -111,7 +111,7 @@ class BudgetComponentIT {
                 try {
                     assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
                     assertThat(another.get(10, TimeUnit.SECONDS).anggaranId()).isEqualTo(independent);
-                    assertThat(waitForWriterLock()).isTrue();
+                    assertThat(PostgresLockProbe.waitForBudgetLock(jdbc)).isTrue();
                 } catch (Exception ex) {
                     throw new IllegalStateException(ex);
                 }
@@ -132,9 +132,9 @@ class BudgetComponentIT {
         assertThatThrownBy(() -> create(budget, 1)).isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> update(budget, first.id(), Long.MAX_VALUE))
                 .isInstanceOf(BadRequestException.class);
-        assertThat(components.list(budget)).hasSize(2);
-        assertThat(components.detail(budget, first.id())).isEqualTo(first);
-        assertThat(components.detail(budget, other.id())).isEqualTo(other);
+        assertThat(components.getBudgetComponentsByBudgetId(budget)).hasSize(2);
+        assertThat(components.getBudgetComponentById(budget, first.id())).isEqualTo(first);
+        assertThat(components.getBudgetComponentById(budget, other.id())).isEqualTo(other);
         assertTotals(budget, Long.MAX_VALUE, 0);
     }
 
@@ -142,8 +142,8 @@ class BudgetComponentIT {
     void budgetListAndDetailReflectCreatesAndReplacementUpdates() {
         String budget = createBudget(100);
         assertTotals(budget, 0, 100);
-        var first = components.create(budget, request(20, RateBasis.PER_PORSI));
-        components.create(budget, request(30, RateBasis.PER_HARI));
+        var first = components.addBudgetComponent(budget, request(20, RateBasis.PER_PORSI));
+        components.addBudgetComponent(budget, request(30, RateBasis.PER_HARI));
         assertTotals(budget, 50, 50);
         var updated = update(budget, first.id(), 70);
         assertThat(updated.createdAt()).isEqualTo(first.createdAt());
@@ -156,30 +156,15 @@ class BudgetComponentIT {
         String parent = createBudget(100);
         String other = createBudget(100);
         var stored = create(parent, 20);
-        assertThatThrownBy(() -> components.detail(other, stored.id())).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> components.getBudgetComponentById(other, stored.id()))
+                .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> update(other, stored.id(), 30)).isInstanceOf(NotFoundException.class);
-        assertThat(components.list(other)).isEmpty();
-        assertThat(components.detail(parent, stored.id())).isEqualTo(stored);
+        assertThat(components.getBudgetComponentsByBudgetId(other)).isEmpty();
+        assertThat(components.getBudgetComponentById(parent, stored.id())).isEqualTo(stored);
     }
 
-    private boolean waitForWriterLock() throws InterruptedException {
-        long until = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-        while (System.nanoTime() < until) {
-            jdbc.execute("select pg_stat_clear_snapshot()");
-            if (Boolean.TRUE.equals(jdbc.queryForObject("""
-                    select exists (select 1 from pg_stat_activity
-                    where datname = current_database() and wait_event_type = 'Lock'
-                    and query like '%from anggaran%' and query like '%for%update%')
-                    """, Boolean.class))) {
-                return true;
-            }
-            Thread.sleep(25);
-        }
-        return false;
-    }
-
-    private static List<Boolean> race(Callable<BudgetComponentResponse> first,
-                                      Callable<BudgetComponentResponse> second) throws Exception {
+    private static List<Boolean> race(Callable<BudgetComponentResponseDTO> first,
+                                      Callable<BudgetComponentResponseDTO> second) throws Exception {
         var barrier = new CyclicBarrier(2);
         try (var pool = Executors.newFixedThreadPool(2)) {
             Future<Boolean> left = pool.submit(() -> attempt(first, barrier));
@@ -188,7 +173,8 @@ class BudgetComponentIT {
         }
     }
 
-    private static boolean attempt(Callable<BudgetComponentResponse> action, CyclicBarrier barrier) throws Exception {
+    private static boolean attempt(Callable<BudgetComponentResponseDTO> action,
+            CyclicBarrier barrier) throws Exception {
         barrier.await(5, TimeUnit.SECONDS);
         try {
             action.call();
@@ -200,30 +186,30 @@ class BudgetComponentIT {
     }
 
     private void assertTotals(String budget, long allocated, long remaining) {
-        var detail = budgets.detail(budget);
+        var detail = budgets.getBudgetById(budget);
         assertThat(detail.totalAllocated()).isEqualTo(allocated);
         assertThat(detail.remainingAmount()).isEqualTo(remaining);
-        assertThat(budgets.list()).filteredOn(row -> row.id().equals(budget))
+        assertThat(budgets.getAllBudget()).filteredOn(row -> row.id().equals(budget))
                 .singleElement().isEqualTo(detail);
     }
 
     private String createBudget(long amount) {
         var date = LocalDate.of(2026, 11, 26);
-        AnggaranResponse budget = budgets.create(new AnggaranRequest(SCHOOL.id(), date, date,
-                BigDecimal.valueOf(amount), AnggaranStatus.AKTIF, null));
+        BudgetResponseDTO budget = budgets.createBudget(new AddBudgetRequestDTO(SCHOOL.id(), date, date,
+                BigDecimal.valueOf(amount), BudgetStatus.AKTIF, null));
         return budget.id();
     }
 
-    private BudgetComponentResponse create(String budget, long amount) {
-        return components.create(budget, request(amount, RateBasis.TOTAL));
+    private BudgetComponentResponseDTO create(String budget, long amount) {
+        return components.addBudgetComponent(budget, request(amount, RateBasis.TOTAL));
     }
 
-    private BudgetComponentResponse update(String budget, String id, long amount) {
-        return components.update(budget, id, request(amount, RateBasis.TOTAL));
+    private BudgetComponentResponseDTO update(String budget, String id, long amount) {
+        return components.updateBudgetComponent(budget, id, request(amount, RateBasis.TOTAL));
     }
 
-    private static BudgetComponentRequest request(long amount, RateBasis rateBasis) {
-        return new BudgetComponentRequest(MATERIAL, BigDecimal.valueOf(amount), BigDecimal.valueOf(10),
+    private static AddBudgetComponentRequestDTO request(long amount, RateBasis rateBasis) {
+        return new AddBudgetComponentRequestDTO(MATERIAL, BigDecimal.valueOf(amount), BigDecimal.valueOf(10),
                 rateBasis, null);
     }
 }

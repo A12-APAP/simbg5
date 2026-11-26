@@ -1,7 +1,13 @@
 package id.ac.ui.cs.apap.simbg5.controller;
 
 import id.ac.ui.cs.apap.simbg5.dto.BaseResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos;
+import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimItemRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ChangeClaimStatusRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimDetailResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimItemResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.UpdateClaimRequestDTO;
 import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
 import id.ac.ui.cs.apap.simbg5.service.ClaimService;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,9 +34,11 @@ public class ClaimController {
     private static final String READ = "hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG')";
     private static final String SUBMIT = "hasAnyRole('ADMIN', 'KEPALA_SPPG')";
     private static final String PROCESS = "hasAnyRole('ADMIN', 'KOORDINATOR_BGN')";
-    private static final String CHANGE_STATUS = "(#request.status().name() == 'DIAJUKAN' and " + SUBMIT + ")"
-            + " or ((#request.status().name() == 'DISETUJUI' or #request.status().name() == 'DITOLAK') and "
-            + PROCESS + ")";
+    private static final String TARGET = "#request.status().name()";
+    private static final String CHANGE_STATUS =
+            "((" + TARGET + " == 'DIAJUKAN' or " + TARGET + " == 'DRAFT' or " + TARGET + " == 'DIBATALKAN') and "
+            + SUBMIT + ") or ((" + TARGET + " == 'DIVERIFIKASI' or " + TARGET + " == 'DISETUJUI' or "
+            + TARGET + " == 'DITOLAK') and " + PROCESS + ")";
 
     private final ClaimService claims;
 
@@ -40,43 +48,43 @@ public class ClaimController {
 
     @GetMapping
     @PreAuthorize(READ)
-    public BaseResponseDTO<List<ClaimDtos.Summary>> list(CurrentUser user) {
-        return BaseResponseDTO.ok(claims.list(user));
+    public BaseResponseDTO<List<ClaimResponseDTO>> getAllClaims(CurrentUser user) {
+        return BaseResponseDTO.ok(claims.getAllClaims(user));
     }
 
     @GetMapping("/{id}")
     @PreAuthorize(READ)
-    public BaseResponseDTO<ClaimDtos.Detail> detail(CurrentUser user, @PathVariable String id) {
-        return BaseResponseDTO.ok(claims.detail(user, id));
+    public BaseResponseDTO<ClaimDetailResponseDTO> getClaim(CurrentUser user, @PathVariable String id) {
+        return BaseResponseDTO.ok(claims.getClaimById(user, id));
     }
 
     @PostMapping
     @PreAuthorize(SUBMIT)
-    public ResponseEntity<BaseResponseDTO<ClaimDtos.Detail>> create(
-            CurrentUser user, @Valid @RequestBody ClaimDtos.Create request) {
-        return BaseResponseDTO.of(HttpStatus.CREATED, "Draf klaim dibuat", claims.create(user, request))
+    public ResponseEntity<BaseResponseDTO<ClaimDetailResponseDTO>> createClaim(
+            CurrentUser user, @Valid @RequestBody AddClaimRequestDTO request) {
+        return BaseResponseDTO.of(HttpStatus.CREATED, "Draf klaim dibuat", claims.createClaim(user, request))
                 .toResponseEntity();
     }
 
     @PutMapping("/{id}")
     @PreAuthorize(SUBMIT)
-    public BaseResponseDTO<ClaimDtos.Detail> update(
-            CurrentUser user, @PathVariable String id, @Valid @RequestBody ClaimDtos.Edit request) {
-        return BaseResponseDTO.ok(claims.update(user, id, request));
+    public BaseResponseDTO<ClaimDetailResponseDTO> updateClaim(
+            CurrentUser user, @PathVariable String id, @Valid @RequestBody UpdateClaimRequestDTO request) {
+        return BaseResponseDTO.ok(claims.updateClaim(user, id, request));
     }
 
     @PostMapping("/{id}/item")
     @PreAuthorize(SUBMIT)
-    public ResponseEntity<BaseResponseDTO<ClaimDtos.Item>> addItem(
-            CurrentUser user, @PathVariable String id, @Valid @RequestBody ClaimDtos.ItemRequest request) {
+    public ResponseEntity<BaseResponseDTO<ClaimItemResponseDTO>> addItem(
+            CurrentUser user, @PathVariable String id, @Valid @RequestBody AddClaimItemRequestDTO request) {
         return BaseResponseDTO.of(HttpStatus.CREATED, "Item klaim ditambahkan", claims.addItem(user, id, request))
                 .toResponseEntity();
     }
 
     @PutMapping("/{id}/item/{itemId}")
     @PreAuthorize(SUBMIT)
-    public BaseResponseDTO<ClaimDtos.Item> updateItem(CurrentUser user, @PathVariable String id,
-            @PathVariable String itemId, @Valid @RequestBody ClaimDtos.ItemRequest request) {
+    public BaseResponseDTO<ClaimItemResponseDTO> updateItem(CurrentUser user, @PathVariable String id,
+            @PathVariable String itemId, @Valid @RequestBody AddClaimItemRequestDTO request) {
         return BaseResponseDTO.ok(claims.updateItem(user, id, itemId, request));
     }
 
@@ -89,8 +97,8 @@ public class ClaimController {
 
     @PatchMapping("/{id}/status")
     @PreAuthorize(CHANGE_STATUS)
-    public BaseResponseDTO<ClaimDtos.Detail> process(
-            CurrentUser user, @PathVariable String id, @Valid @RequestBody ClaimDtos.StatusRequest request) {
-        return BaseResponseDTO.ok(claims.process(user, id, request));
+    public BaseResponseDTO<ClaimDetailResponseDTO> changeStatus(
+            CurrentUser user, @PathVariable String id, @Valid @RequestBody ChangeClaimStatusRequestDTO request) {
+        return BaseResponseDTO.ok(claims.changeStatus(user, id, request));
     }
 }

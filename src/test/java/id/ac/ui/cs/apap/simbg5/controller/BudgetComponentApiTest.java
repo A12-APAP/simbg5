@@ -13,12 +13,12 @@ import id.ac.ui.cs.apap.simbg5.config.JwtConfig;
 import id.ac.ui.cs.apap.simbg5.config.SecurityConfig;
 import id.ac.ui.cs.apap.simbg5.config.TimeConfig;
 import id.ac.ui.cs.apap.simbg5.config.WebConfig;
-import id.ac.ui.cs.apap.simbg5.repository.AnggaranRepository;
+import id.ac.ui.cs.apap.simbg5.repository.BudgetRepository;
 import id.ac.ui.cs.apap.simbg5.repository.BudgetComponentRepository;
 import id.ac.ui.cs.apap.simbg5.repository.SequenceIdGenerator;
 import id.ac.ui.cs.apap.simbg5.security.BaseResponseWriter;
 import id.ac.ui.cs.apap.simbg5.security.SecurityProperties;
-import id.ac.ui.cs.apap.simbg5.service.BudgetComponentService;
+import id.ac.ui.cs.apap.simbg5.service.BudgetComponentServiceImpl;
 import id.ac.ui.cs.apap.simbg5.support.JwtTestTokens;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +34,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 @WebMvcTest(BudgetComponentController.class)
 @Import({SecurityConfig.class, JwtConfig.class, WebConfig.class, BaseResponseWriter.class,
-        BudgetComponentService.class, TimeConfig.class})
+        BudgetComponentServiceImpl.class, TimeConfig.class})
 @EnableConfigurationProperties({SecurityProperties.class, CorsProperties.class})
 @ActiveProfiles("test")
 class BudgetComponentApiTest {
@@ -52,7 +52,7 @@ class BudgetComponentApiTest {
     private MockMvc mvc;
 
     @MockitoBean
-    private AnggaranRepository budgets;
+    private BudgetRepository budgets;
 
     @MockitoBean
     private BudgetComponentRepository components;

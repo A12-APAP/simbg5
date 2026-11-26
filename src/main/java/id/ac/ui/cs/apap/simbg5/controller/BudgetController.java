@@ -1,9 +1,9 @@
 package id.ac.ui.cs.apap.simbg5.controller;
 
-import id.ac.ui.cs.apap.simbg5.dto.AnggaranRequest;
-import id.ac.ui.cs.apap.simbg5.dto.AnggaranResponse;
+import id.ac.ui.cs.apap.simbg5.dto.AddBudgetRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.BudgetResponseDTO;
 import id.ac.ui.cs.apap.simbg5.dto.BaseResponseDTO;
-import id.ac.ui.cs.apap.simbg5.service.AnggaranService;
+import id.ac.ui.cs.apap.simbg5.service.BudgetService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -21,27 +21,28 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/anggaran")
 @Tag(name = "Anggaran")
 @PreAuthorize("hasAnyRole('ADMIN', 'KOORDINATOR_BGN')")
-public class AnggaranController {
+public class BudgetController {
 
-    private final AnggaranService budgets;
+    private final BudgetService budgets;
 
-    public AnggaranController(AnggaranService budgets) {
+    public BudgetController(BudgetService budgets) {
         this.budgets = budgets;
     }
 
     @GetMapping
-    public BaseResponseDTO<List<AnggaranResponse>> list() {
-        return BaseResponseDTO.ok(budgets.list());
+    public BaseResponseDTO<List<BudgetResponseDTO>> getAllBudgets() {
+        return BaseResponseDTO.ok(budgets.getAllBudget());
     }
 
     @GetMapping("/{id}")
-    public BaseResponseDTO<AnggaranResponse> detail(@PathVariable String id) {
-        return BaseResponseDTO.ok(budgets.detail(id));
+    public BaseResponseDTO<BudgetResponseDTO> getBudgetById(@PathVariable String id) {
+        return BaseResponseDTO.ok(budgets.getBudgetById(id));
     }
 
     @PostMapping
-    public ResponseEntity<BaseResponseDTO<AnggaranResponse>> create(@Valid @RequestBody AnggaranRequest request) {
-        return BaseResponseDTO.of(HttpStatus.CREATED, "Anggaran berhasil dibuat", budgets.create(request))
+    public ResponseEntity<BaseResponseDTO<BudgetResponseDTO>> createBudget(
+            @Valid @RequestBody AddBudgetRequestDTO request) {
+        return BaseResponseDTO.of(HttpStatus.CREATED, "Anggaran berhasil dibuat", budgets.createBudget(request))
                 .toResponseEntity();
     }
 }

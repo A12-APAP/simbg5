@@ -5,20 +5,22 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import lombok.Getter;
 
 @Entity
+@Table(name = "anggaran")
 @Getter
-public class Anggaran {
+public class Budget {
 
     @Id
     @Column(length = 24)
     private String id;
 
-    @Column(nullable = false, length = 64)
-    private String sekolahId;
+    @Column(name = "sekolah_id", nullable = false, length = 64)
+    private String schoolId;
 
     @Column(nullable = false)
     private LocalDate startPeriod;
@@ -26,12 +28,12 @@ public class Anggaran {
     @Column(nullable = false)
     private LocalDate endPeriod;
 
-    @Column(nullable = false)
-    private long totalAnggaran;
+    @Column(name = "total_anggaran", nullable = false)
+    private long totalBudget;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private AnggaranStatus status;
+    private BudgetStatus status;
 
     private String description;
 
@@ -41,16 +43,16 @@ public class Anggaran {
     @Column(nullable = false)
     private OffsetDateTime updatedAt;
 
-    protected Anggaran() {
+    protected Budget() {
     }
 
-    public Anggaran(String id, String sekolahId, LocalDate startPeriod, LocalDate endPeriod, long totalAnggaran,
-                    AnggaranStatus status, String description, OffsetDateTime now) {
+    public Budget(String id, String schoolId, LocalDate startPeriod, LocalDate endPeriod, long totalBudget,
+                    BudgetStatus status, String description, OffsetDateTime now) {
         this.id = id;
-        this.sekolahId = sekolahId;
+        this.schoolId = schoolId;
         this.startPeriod = startPeriod;
         this.endPeriod = endPeriod;
-        this.totalAnggaran = totalAnggaran;
+        this.totalBudget = totalBudget;
         this.status = status;
         this.description = description;
         this.createdAt = now;
