@@ -169,6 +169,15 @@ class BudgetComponentServiceTest {
         order.verify(components).saveAndFlush(component);
     }
 
+    @Test
+    void refusesAProviderNameThatCannotBeStoredBeforeStartingATransaction() {
+        when(catalog.findById(MATERIAL))
+                .thenReturn(Optional.of(new MaterialCatalog.Material("x".repeat(256), true)));
+        assertThatThrownBy(() -> service.addBudgetComponent(BUDGET, request("1", "1")))
+                .isInstanceOf(ServiceUnavailableException.class);
+        verifyNoInteractions(transactions, ids);
+    }
+
     private static Budget budget(long amount) {
         var date = LocalDate.of(2026, 11, 26);
         return new Budget(BUDGET, "SKL0001", date, date, amount, BudgetStatus.AKTIF, null, NOW);

@@ -3,6 +3,7 @@ package id.ac.ui.cs.apap.simbg5;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -93,6 +94,15 @@ class ClaimItemDeletionIT {
         var draft = claims.getClaimById(ADMIN, claimId);
         assertThat(draft.totalClaim()).isEqualTo(40);
         assertThat(draft.items()).containsExactly(retained);
+        String path = "/api/claim/" + claimId + "/item";
+        String admin = JwtTestTokens.bearer("ADMIN");
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(retained.id()));
+        mvc.perform(get(path + "/" + retained.id()).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.amount").value(40));
+        mvc.perform(get(path + "/" + removed.id()).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isNotFound());
         assertThat(addItem(newDraft(), 60).amount()).isEqualTo(60);
     }
 

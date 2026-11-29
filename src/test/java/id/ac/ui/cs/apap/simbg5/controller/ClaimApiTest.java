@@ -112,6 +112,17 @@ class ClaimApiTest {
         verifyNoInteractions(claims);
     }
 
+    @Test
+    void rejectsUndocumentedFieldsBeforeEditingClaimOrAddingItems() throws Exception {
+        mvc.perform(put(CLAIM + "/" + ID).header(AUTH, ADMIN).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"claimDate\":\"2026-11-26\",\"submittedBy\":\"other\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(CLAIM + "/" + ID + "/item").header(AUTH, ADMIN).contentType(MediaType.APPLICATION_JSON)
+                        .content(ITEM.replace("\"quantity\"", "\"amount\":1,\"quantity\"")))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(claims, items);
+    }
+
     @ParameterizedTest
     @EnumSource(value = ClaimStatus.class, names = {"DRAFT", "DIBATALKAN"})
     void routesOwnerTransitionsThroughTheSubmitterRoles(ClaimStatus target) throws Exception {

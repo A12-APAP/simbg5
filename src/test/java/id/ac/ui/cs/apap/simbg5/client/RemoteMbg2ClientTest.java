@@ -167,8 +167,67 @@ class RemoteMbg2ClientTest {
         assertThatThrownBy(() -> penaltyClient().findPenalty("P1")).isInstanceOf(ServiceUnavailableException.class);
     }
 
+    @Test
+    void distinguishesRejectedPenaltyProviderCredentialsFromMissingPenalty() throws IOException {
+        server = ClientTestSupport.server(403, exchange -> { });
+        assertThatThrownBy(() -> penaltyClient().findPenalty("P1")).isInstanceOf(ServiceUnavailableException.class);
+    }
+
     private RemoteMbg2Client penaltyClient() {
         return client("/api/internal/test-penalties", "/api/internal/test-penalties/{id}");
+    }
+
+    @Test
+    void forwardsOperatorScopeAndDecodesTheScopedSchools() throws IOException {
+        server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        var query = new AtomicReference<String>();
+        server.createContext(PATH, exchange -> {
+            query.set(exchange.getRequestURI().getRawQuery());
+            byte[] payload = """
+                    {"status":200,"data":[{"id":"SKL1","namaSekolah":"SD Satu","jenjang":"SD",
+                     "jalan":"Jalan Uji","kota":"Depok"}]}
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, payload.length);
+            try (exchange) {
+                exchange.getResponseBody().write(payload);
+            }
+        });
+        server.start();
+
+        var schools = client().listSchoolsForOperator("USR1");
+        assertThat(query.get()).isEqualTo("operatorSekolahId=USR1");
+        assertThat(schools).singleElement().satisfies(school -> {
+            assertThat(school.id()).isEqualTo("SKL1");
+            assertThat(school.address()).isEqualTo("Jalan Uji, Depok");
+        });
+    }
+
+    @Test
+    void neverFallsBackToPublicListsWhenOperatorQueryIsRejected() throws IOException {
+        server = ClientTestSupport.server(403, exchange -> { });
+        assertThatThrownBy(() -> client().listSchoolsForOperator("USR1"))
+                .isInstanceOf(ServiceUnavailableException.class);
+        assertThatThrownBy(() -> client().listSekolah()).isInstanceOf(ServiceUnavailableException.class);
+        assertThatThrownBy(() -> client().findSekolah("SKL1")).isInstanceOf(ServiceUnavailableException.class);
+        assertThatThrownBy(() -> client().findIncident("IN1")).isInstanceOf(ServiceUnavailableException.class);
+    }
+
+    @Test
+    void rejectsAnInvalidSuccessfulSchoolEnvelope() throws IOException {
+        server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext(PATH, exchange -> {
+            byte[] body = """
+                    {"status":200,"data":null}
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            try (exchange) {
+                exchange.getResponseBody().write(body);
+            }
+        });
+        server.start();
+        assertThatThrownBy(() -> client().listSekolah()).isInstanceOf(ServiceUnavailableException.class);
     }
 
     private RemoteMbg2Client client() {

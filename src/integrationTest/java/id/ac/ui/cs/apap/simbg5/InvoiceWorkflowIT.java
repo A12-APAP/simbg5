@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -148,6 +149,39 @@ class InvoiceWorkflowIT {
         mvc.perform(post("/api/invoice").header(auth, head).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"claimId\":\"CLM1\",\"invoiceDate\":\"2026-11-26\",\"dueDate\":\"2026-11-27\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void returnsPersistedInvoiceStateThroughPublicRoutes() throws Exception {
+        String auth = JwtTestTokens.bearer("ADMIN");
+        String root = "/api/invoice";
+        String claimId = approveClaim();
+        mvc.perform(post(root).header(HttpHeaders.AUTHORIZATION, auth).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"claimId":"%s","invoiceDate":"2026-11-26","dueDate":"2026-11-27"}
+                            """.formatted(claimId)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.claimId").value(claimId));
+        var issued = invoices.getAllInvoices(ADMIN).stream()
+                .filter(i -> i.claimId().equals(claimId)).findFirst().orElseThrow();
+        String path = root + "/" + issued.invoiceNumber();
+        mvc.perform(get(root).header(HttpHeaders.AUTHORIZATION, auth)).andExpect(status().isOk());
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, auth)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("BELUM_DIBAYAR"));
+        mvc.perform(post(path + "/pembayaran").header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"amount":1,"paymentDate":"2026-11-26","transactionReference":"audit-pay"}
+                            """))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.paidAmount").value(1));
+        mvc.perform(patch(path + "/batal").header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Audit\"}"))
+                .andExpect(status().isConflict());
+        assertThat(invoices.getInvoiceByNumber(ADMIN, issued.invoiceNumber()).paidAmount()).isEqualTo(1);
+        var unpaid = invoices.createInvoice(ADMIN, new CreateInvoiceRequestDTO(
+                approveClaim(), DATE, DATE.plusDays(1)));
+        mvc.perform(patch(root + "/" + unpaid.invoiceNumber() + "/batal").header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Audit\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("DIBATALKAN"));
     }
 
     @Test

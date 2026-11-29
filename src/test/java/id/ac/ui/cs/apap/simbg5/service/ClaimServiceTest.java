@@ -203,6 +203,43 @@ class ClaimServiceTest {
         assertThat(service.getClaimById(ADMIN, CLAIM).status()).isEqualTo(ClaimStatus.DRAFT);
     }
 
+    @Test
+    void refusesSubmissionWhenPersistedAmountsOrTotalsDisagree() {
+        configureClaimItem();
+        var item = new ClaimItem(ITEM, stored);
+        item.edit(COMPONENT, "Incorrect amount", 2, 10, 19);
+        when(items.findByClaimIdOrderById(CLAIM)).thenReturn(List.of(item));
+        assertThatThrownBy(() -> transition(ClaimStatus.DIAJUKAN)).isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Nilai item");
+        assertThat(stored.getStatus()).isEqualTo(ClaimStatus.DRAFT);
+
+        item.edit(COMPONENT, "Correct amount", 2, 10, 20);
+        stored.recalculate(19, NOW);
+        assertThatThrownBy(() -> transition(ClaimStatus.DIAJUKAN)).isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Total klaim");
+        assertThat(stored.getStatus()).isEqualTo(ClaimStatus.DRAFT);
+        assertThat(stored.getSubmittedAt()).isNull();
+    }
+
+    @Test
+    void rejectsInactiveBudgetWithoutCreatingClaim() {
+        var inactive = new Budget(BUDGET, "SKL1", DATE, DATE, 100, BudgetStatus.NONAKTIF, null, NOW);
+        when(budgets.findByIdForUpdate(BUDGET)).thenReturn(Optional.of(inactive));
+        assertThatThrownBy(() -> service.createClaim(ADMIN, new AddClaimRequestDTO(BUDGET, DATE, null)))
+                .isInstanceOf(BadRequestException.class).hasMessage("Anggaran klaim harus aktif");
+        org.mockito.Mockito.verifyNoInteractions(ids);
+    }
+
+    @Test
+    void listsProcurementForGlobalOperatorWithoutAFalseKitchenFilter() {
+        var mbg4 = mock(Mbg4Client.class);
+        var order = new Mbg4Client.PurchaseOrder("PO1", "DPR2", "Vendor", DATE, "DITUTUP", List.of(), 0L);
+        when(mbg4.listEligibleOrders(null, DATE, DATE)).thenReturn(List.of(order));
+        var lookup = new ClaimServiceImpl(claims, items, history, budgetService, ids, componentService, clock,
+                schoolScope, mbg4);
+        assertThat(lookup.getProcurementOrders(ADMIN, CLAIM, DATE, DATE)).containsExactly(order);
+    }
+
     private void configureClaimItem() {
         claimItems.addItem(ADMIN, CLAIM, item(COMPONENT));
         var item = new ClaimItem(ITEM, stored);

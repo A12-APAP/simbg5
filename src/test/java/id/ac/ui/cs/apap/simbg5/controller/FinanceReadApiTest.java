@@ -15,11 +15,13 @@ import id.ac.ui.cs.apap.simbg5.config.JwtConfig;
 import id.ac.ui.cs.apap.simbg5.config.SecurityConfig;
 import id.ac.ui.cs.apap.simbg5.config.TimeConfig;
 import id.ac.ui.cs.apap.simbg5.config.WebConfig;
+import id.ac.ui.cs.apap.simbg5.dto.response.incident.IncidentResponseDTO;
 import id.ac.ui.cs.apap.simbg5.dto.response.school.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.exception.ServiceUnavailableException;
 import id.ac.ui.cs.apap.simbg5.model.Budget;
 import id.ac.ui.cs.apap.simbg5.model.BudgetStatus;
 import id.ac.ui.cs.apap.simbg5.model.Claim;
+import id.ac.ui.cs.apap.simbg5.query.incident.DendaInsidenServiceImpl;
 import id.ac.ui.cs.apap.simbg5.repository.ledger.InvoicePaymentRepository;
 import id.ac.ui.cs.apap.simbg5.repository.BudgetComponentRepository;
 import id.ac.ui.cs.apap.simbg5.repository.BudgetRepository;
@@ -51,10 +53,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 
-@WebMvcTest({ClaimSelectionController.class, ClaimProcurementController.class, InternalFinanceController.class})
+@WebMvcTest({ClaimSelectionController.class, ClaimProcurementController.class, InternalFinanceController.class,
+        DendaInsidenController.class})
 @Import({SecurityConfig.class, JwtConfig.class, WebConfig.class, BaseResponseWriter.class, TimeConfig.class,
         BudgetServiceImpl.class, BudgetComponentServiceImpl.class, ClaimServiceImpl.class,
-        SchoolScope.class})
+        SchoolScope.class, DendaInsidenServiceImpl.class})
 @EnableConfigurationProperties({SecurityProperties.class, CorsProperties.class})
 @ActiveProfiles("test")
 class FinanceReadApiTest {
@@ -95,6 +98,30 @@ class FinanceReadApiTest {
     private SequenceIdGenerator ids;
     @MockitoBean
     private PlatformTransactionManager transactions;
+
+    @Test
+    void bindsReadOnlyIncidentListAndDetailToTheMbg2Contract() throws Exception {
+        String path = "/api/denda/insiden";
+        var incident = new IncidentResponseDTO("INS1", SCHOOL, "SD Satu", DATE,
+                "ALERGI", "RINGAN", "Audit", "DILAPORKAN");
+        when(mbg2.listIncidents()).thenReturn(List.of(incident));
+        when(mbg2.findIncident(incident.id())).thenReturn(Optional.of(incident));
+        mvc.perform(get(path).header(AUTH, ADMIN)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].id").value(incident.id()));
+        mvc.perform(get(path + "/" + incident.id()).header(AUTH, COORDINATOR)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.sekolahId").value(SCHOOL));
+        mvc.perform(get(path + "/missing").header(AUTH, ADMIN)).andExpect(status().isNotFound());
+        mvc.perform(get(path).header(AUTH, HEAD)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsAHeadTokenWithoutAKitchenBeforeContactingProviders() throws Exception {
+        var claims = JwtTestTokens.claims("KEPALA_SPPG");
+        claims.remove("dapurId");
+        mvc.perform(get("/api/claim/anggaran").header(AUTH, JwtTestTokens.bearer(claims)))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.status").value(403));
+        verifyNoInteractions(mbg2, mbg3, budgetRepository);
+    }
 
     @Test
     void exposesOnlyKitchenSelectorsToKepala() throws Exception {

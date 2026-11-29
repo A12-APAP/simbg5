@@ -37,18 +37,7 @@ class RemoteMbg4ClientTest {
     void mapsListAndDetailFromProviderContract() throws IOException {
         var observed = new AtomicReference<String>();
         var key = new AtomicReference<String>();
-        server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
-        server.createContext(PATH, exchange -> {
-            observed.set(exchange.getRequestURI().toString());
-            key.set(exchange.getRequestHeaders().getFirst("X-API-KEY"));
-            String data = PATH.equals(exchange.getRequestURI().getPath()) ? "[" + JSON + "]" : JSON;
-            byte[] body = ("{\"status\":200,\"data\":" + data + "}").getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().set("Content-Type", "application/json");
-            exchange.sendResponseHeaders(200, body.length);
-            exchange.getResponseBody().write(body);
-            exchange.close();
-        });
-        server.start();
+        serve(observed, key, JSON);
         var client = client();
         var orders = client.listEligibleOrders("DPR1", LocalDate.parse("2026-11-26"), null);
         assertThat(observed.get()).isEqualTo(PATH + "?dapurId=DPR1&tanggalAwal=2026-11-26");
@@ -71,6 +60,45 @@ class RemoteMbg4ClientTest {
     void mapsProviderUnavailable() throws IOException {
         server = ClientTestSupport.server(503, exchange -> { });
         assertThatThrownBy(() -> client().requireEligibleOrder("any")).isInstanceOf(ServiceUnavailableException.class);
+    }
+
+    @Test
+    void mapsRejectedProviderCredentialsOnBothOperations() throws IOException {
+        server = ClientTestSupport.server(403, exchange -> { });
+        var client = client();
+        assertThatThrownBy(() -> client.listEligibleOrders(null, null, null))
+                .isInstanceOf(ServiceUnavailableException.class);
+        assertThatThrownBy(() -> client.requireEligibleOrder("PO1")).isInstanceOf(ServiceUnavailableException.class);
+    }
+
+    @Test
+    void rejectsAnOrderWithAnIneligibleStatusEvenIfProviderReturns200() throws IOException {
+        serve(new AtomicReference<>(), new AtomicReference<>(), JSON.replace("DITUTUP", "DIPESAN"));
+        assertThatThrownBy(() -> client().requireEligibleOrder("test-order"))
+                .isInstanceOf(ServiceUnavailableException.class);
+    }
+
+    @Test
+    void rejectsIncompleteSuccessResponsesInsteadOfReturningAnEmptyCatalog() throws IOException {
+        serve(new AtomicReference<>(), new AtomicReference<>(), "null");
+        assertThatThrownBy(() -> client().requireEligibleOrder("test-order"))
+                .isInstanceOf(ServiceUnavailableException.class);
+    }
+
+    private void serve(AtomicReference<String> observed, AtomicReference<String> key, String orderJson)
+            throws IOException {
+        server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext(PATH, exchange -> {
+            observed.set(exchange.getRequestURI().toString());
+            key.set(exchange.getRequestHeaders().getFirst("X-API-KEY"));
+            String data = PATH.equals(exchange.getRequestURI().getPath()) ? "[" + orderJson + "]" : orderJson;
+            byte[] body = ("{\"status\":200,\"data\":" + data + "}").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
     }
 
     private Mbg4Client client() {

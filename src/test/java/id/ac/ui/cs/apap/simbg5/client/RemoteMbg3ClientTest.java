@@ -49,6 +49,18 @@ class RemoteMbg3ClientTest {
         assertThatThrownBy(() -> mbg3.listSchoolIds("DPR1")).isInstanceOf(ServiceUnavailableException.class);
     }
 
+    @Test
+    void treatsProviderAuthorizationFailureAsUnavailable() throws IOException {
+        Mbg3Client mbg3 = client(403, "{\"status\":403}");
+        assertThatThrownBy(() -> mbg3.listSchoolIds("DPR1")).isInstanceOf(ServiceUnavailableException.class);
+    }
+
+    @Test
+    void rejectsAResponseWithoutMappingData() throws IOException {
+        Mbg3Client mbg3 = client(200, "{\"status\":200,\"data\":null}");
+        assertThatThrownBy(() -> mbg3.listSchoolIds("DPR1")).isInstanceOf(ServiceUnavailableException.class);
+    }
+
     private Mbg3Client client(int status, String json) throws IOException {
         server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         server.createContext("/", exchange -> {

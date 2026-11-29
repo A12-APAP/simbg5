@@ -173,12 +173,19 @@ class FinanceIntegrationsIT {
         String budget = budgets.createBudget(new AddBudgetRequestDTO(
                 SCHOOL, DATE, DATE, BigDecimal.valueOf(500), BudgetStatus.AKTIF, null)).id();
         String path = "/api/anggaran/" + budget + "/komponen";
+        when(catalog.listActiveMaterials())
+                .thenReturn(List.of(new MaterialCatalog.MaterialOption(MATERIAL, "Beras", "kg", KITCHEN)));
+        mvc.perform(get(path + "/bahan-baku").header(AUTH, ADMIN_TOKEN)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].id").value(MATERIAL))
+                .andExpect(jsonPath("$.data[0].dapurId").value(KITCHEN));
         String body = """
                 {"materialId":"ingredient-fixture","allocatedAmount":100,"maxRate":10,"rateBasis":"TOTAL"}
                 """;
         mvc.perform(post(path).header(AUTH, ADMIN_TOKEN).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.data.componentName").value("Beras"));
         String saved = components.getBudgetComponentsByBudgetId(budget).getFirst().id();
+        mvc.perform(get(path + "/" + saved).header(AUTH, ADMIN_TOKEN))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(saved));
         mvc.perform(put(path + "/" + saved).header(AUTH, ADMIN_TOKEN).contentType(MediaType.APPLICATION_JSON)
                         .content(body.replace("100", "200")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.allocatedAmount").value(200));

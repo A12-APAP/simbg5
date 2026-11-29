@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
@@ -18,7 +19,8 @@ class RemoteMbg1MaterialCatalogTest {
 
     private static final String CATALOG = """
             {"status":200,"data":[
-                {"id":"BHN1","nama":"Beras","satuan":"kg","status":"Tersedia","dapurId":"DPR1","kategori":"Karbohidrat"},
+                {"id":"BHN1","nama":"Beras","satuan":"kg","status":"Tersedia","dapurId":"DPR1",
+                 "kategori":"Karbohidrat"},
                 {"id":"BHN2","nama":"Beras","satuan":"gram","status":"Tersedia","dapurId":"DPR2"},
                 {"id":"BHN3","nama":"Bahan lama","satuan":"gram","status":"Nonaktif","dapurId":"DPR1"}
             ]}
@@ -66,6 +68,20 @@ class RemoteMbg1MaterialCatalogTest {
         assertThatThrownBy(catalog::listActiveMaterials).isInstanceOf(ServiceUnavailableException.class);
     }
 
+    @Test
+    void rejectsInvalidCatalogBodiesAndAmbiguousIds() throws IOException {
+        MaterialCatalog catalog = client(200, CATALOG.replace("BHN2", "BHN1"), 0);
+        assertThatThrownBy(catalog::listActiveMaterials).isInstanceOf(ServiceUnavailableException.class);
+    }
+
+    @Test
+    void rejectsMissingPayload() throws IOException {
+        MaterialCatalog catalog = client(200, """
+                {"status":200,"data":null}
+                """, 0);
+        assertThatThrownBy(() -> catalog.findById("BHN1")).isInstanceOf(ServiceUnavailableException.class);
+    }
+
     private MaterialCatalog client(int status, String json, long delay) throws IOException {
         server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         server.createContext("/", exchange -> {
@@ -88,7 +104,8 @@ class RemoteMbg1MaterialCatalogTest {
         server.start();
         String url = ClientTestSupport.url(server);
         var defaults = ClientTestSupport.properties(url);
-        var settings = new ClientProperties(defaults.connectTimeout(), defaults.readTimeout(),
+        Duration readTimeout = delay > 0 ? defaults.readTimeout() : Duration.ofSeconds(5);
+        var settings = new ClientProperties(Duration.ofSeconds(3), readTimeout,
                 Map.of("mbg1", URI.create(url)), defaults.circuitBreaker());
         var factory = new InternalApiClientFactory(settings, ClientTestSupport.SECURITY);
         return new RemoteMbg1MaterialCatalog(new RemoteServiceCaller(factory, settings));

@@ -20,7 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * Boots the whole service against a real PostgreSQL and checks the cross-cutting wiring.
  */
-@SpringBootTest
+@SpringBootTest(useMainMethod = SpringBootTest.UseMainMethod.ALWAYS)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
@@ -31,6 +31,19 @@ class ApplicationIT {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void refusesToReuseInvoiceNumbersAfterReachingAnnualCapacity() {
+        jdbcTemplate.update("insert into invoice_number_counter values (?, ?)", 9998, 9998);
+        var numbers = new id.ac.ui.cs.apap.simbg5.repository.numbering.InvoiceNumberRepository(jdbcTemplate);
+        assertThat(numbers.nextInvoiceNumber(9998)).isEqualTo("INV-MBG-9998-9999");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> numbers.nextInvoiceNumber(9998))
+                .isInstanceOf(id.ac.ui.cs.apap.simbg5.exception.ConflictException.class);
+        assertThat(jdbcTemplate.queryForObject(
+                "select last_number from invoice_number_counter where invoice_year = ?", Integer.class, 9998))
+                .isEqualTo(9999);
+    }
 
     @Test
     void connectsToPostgresAndRunsFlyway() {

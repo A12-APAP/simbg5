@@ -92,6 +92,15 @@ class InvoiceServiceTest {
     }
 
     @Test
+    void rejectsYearsOutsideTheInvoiceNumberFormatBeforeLocking() {
+        var unsupportedDate = LocalDate.of(10000, 1, 1);
+        var request = new CreateInvoiceRequestDTO(claim.getId(), unsupportedDate, unsupportedDate.plusDays(1));
+        assertThatThrownBy(() -> service.createInvoice(ADMIN, request)).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("0001 dan 9999");
+        org.mockito.Mockito.verifyNoInteractions(budgets, numbers);
+    }
+
+    @Test
     void derivesStatusAndRejectsInvalidPaymentsDuplicatesAndOverpayment() {
         var first = new InvoicePayment("IPY1", NUMBER, 30, DATE, "REF", ADMIN.id(), NOW);
         var second = new InvoicePayment("IPY2", NUMBER, 70, DATE, "NEXT", ADMIN.id(), NOW);

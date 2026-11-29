@@ -45,8 +45,19 @@ class BudgetServiceTest {
     private final BudgetComponentRepository components = mock(BudgetComponentRepository.class);
     private final SequenceIdGenerator ids = mock(SequenceIdGenerator.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-26T01:00:00Z"), ZoneOffset.UTC);
+    private final SchoolScope schoolScope = mock(SchoolScope.class);
     private final BudgetService service = new BudgetServiceImpl(budgets, components, ids, mbg2, clock,
-            mock(SchoolScope.class), mock(InvoicePaymentRepository.class));
+            schoolScope, mock(InvoicePaymentRepository.class));
+
+    @Test
+    void skipsSchoolAndAllocationQueriesWhenNoBudgetsCanBeListed() {
+        var head = new id.ac.ui.cs.apap.simbg5.security.CurrentUser(
+                "USR1", "head", "Kepala", id.ac.ui.cs.apap.simbg5.security.Role.KEPALA_SPPG, "DPR1");
+        when(schoolScope.getSchoolIds(head)).thenReturn(java.util.Set.of());
+        assertThat(service.getClaimBudgets(head)).isEmpty();
+        assertThat(service.getInternalBudgets(null, null, null)).isEmpty();
+        verifyNoInteractions(mbg2, components);
+    }
 
     @Test
     void createsOnEqualDatesWithExactAmountAndInjectedClock() {
