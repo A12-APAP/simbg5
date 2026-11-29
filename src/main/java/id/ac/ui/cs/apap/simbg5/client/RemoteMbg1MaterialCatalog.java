@@ -14,7 +14,7 @@ import org.springframework.web.client.RestClientException;
 public class RemoteMbg1MaterialCatalog implements MaterialCatalog {
 
     private static final String UNAVAILABLE = "Katalog bahan baku tidak tersedia";
-    private static final String ACTIVE = "Aktif";
+    private static final String ACTIVE = "Tersedia";
     private static final String INACTIVE = "Nonaktif";
     private static final ParameterizedTypeReference<BaseResponseDTO<List<Ingredient>>> TYPE =
             new ParameterizedTypeReference<>() { };

@@ -18,9 +18,9 @@ class RemoteMbg1MaterialCatalogTest {
 
     private static final String CATALOG = """
             {"status":200,"data":[
-              {"id":"BHN1","nama":"Beras","satuan":"kg","status":"Aktif","dapurId":"DPR1","kategori":"Karbohidrat"},
-              {"id":"BHN2","nama":"Beras","satuan":"gram","status":"Aktif","dapurId":"DPR2"},
-              {"id":"BHN3","nama":"Bahan lama","satuan":"gram","status":"Nonaktif","dapurId":"DPR1"}
+                {"id":"BHN1","nama":"Beras","satuan":"kg","status":"Tersedia","dapurId":"DPR1","kategori":"Karbohidrat"},
+                {"id":"BHN2","nama":"Beras","satuan":"gram","status":"Tersedia","dapurId":"DPR2"},
+                {"id":"BHN3","nama":"Bahan lama","satuan":"gram","status":"Nonaktif","dapurId":"DPR1"}
             ]}
             """;
 
