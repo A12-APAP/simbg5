@@ -18,11 +18,12 @@ import id.ac.ui.cs.apap.simbg5.config.CorsProperties;
 import id.ac.ui.cs.apap.simbg5.config.JwtConfig;
 import id.ac.ui.cs.apap.simbg5.config.SecurityConfig;
 import id.ac.ui.cs.apap.simbg5.config.WebConfig;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ChangeClaimStatusRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claim.ChangeClaimStatusRequestDTO;
 import id.ac.ui.cs.apap.simbg5.model.ClaimStatus;
 import id.ac.ui.cs.apap.simbg5.security.BaseResponseWriter;
 import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
 import id.ac.ui.cs.apap.simbg5.security.SecurityProperties;
+import id.ac.ui.cs.apap.simbg5.service.ClaimItemService;
 import id.ac.ui.cs.apap.simbg5.service.ClaimService;
 import id.ac.ui.cs.apap.simbg5.support.JwtTestTokens;
 import org.junit.jupiter.api.Test;
@@ -64,6 +65,8 @@ class ClaimApiTest {
 
     @MockitoBean
     private ClaimService claims;
+    @MockitoBean
+    private ClaimItemService items;
 
     @Test
     void usesExistingJwtRoleRules() throws Exception {
@@ -88,7 +91,7 @@ class ClaimApiTest {
                 .andExpect(jsonPath("$.status").value(200));
         mvc.perform(delete(ITEM_PATH).header(AUTH, HEAD)).andExpect(status().isOk());
         var user = ArgumentCaptor.forClass(CurrentUser.class);
-        verify(claims, times(2)).deleteItem(user.capture(), eq(ID), eq("CLI1"));
+        verify(items, times(2)).deleteItem(user.capture(), eq(ID), eq("CLI1"));
         assertThat(user.getAllValues()).allSatisfy(caller -> assertThat(caller.id()).isEqualTo(JwtTestTokens.USER_ID));
     }
 

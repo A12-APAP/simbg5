@@ -1,14 +1,14 @@
 package id.ac.ui.cs.apap.simbg5.controller;
 
 import id.ac.ui.cs.apap.simbg5.dto.BaseResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.InvoiceDtos.CancelInvoiceRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.InvoiceDtos.CreateInvoiceRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.InvoiceDtos.InvoiceDetailResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.InvoiceDtos.InvoiceResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.InvoiceDtos.InvoiceStatisticResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.InvoiceDtos.RecordPaymentRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.paymentinvoice.CancelInvoiceRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.paymentinvoice.CreateInvoiceRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.paymentinvoice.InvoiceDetailResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.paymentinvoice.InvoiceResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.paymentinvoice.InvoiceStatisticResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.paymentinvoice.RecordPaymentRequestDTO;
 import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
-import id.ac.ui.cs.apap.simbg5.service.InvoiceService;
+import id.ac.ui.cs.apap.simbg5.service.PaymentInvoiceService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -31,9 +31,9 @@ public class InvoiceController {
     private static final String READ = "hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG')";
     private static final String MANAGE = "hasAnyRole('ADMIN', 'KOORDINATOR_BGN')";
 
-    private final InvoiceService invoiceService;
+    private final PaymentInvoiceService invoiceService;
 
-    public InvoiceController(InvoiceService invoiceService) {
+    public InvoiceController(PaymentInvoiceService invoiceService) {
         this.invoiceService = invoiceService;
     }
 

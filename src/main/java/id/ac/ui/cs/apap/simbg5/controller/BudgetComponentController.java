@@ -1,8 +1,9 @@
 package id.ac.ui.cs.apap.simbg5.controller;
 
 import id.ac.ui.cs.apap.simbg5.dto.BaseResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.AddBudgetComponentRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.BudgetComponentResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.budgetcomponent.AddBudgetComponentRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.budgetcomponent.BudgetComponentResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.budgetcomponent.MaterialChoiceResponseDTO;
 import id.ac.ui.cs.apap.simbg5.service.BudgetComponentService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -40,6 +41,11 @@ public class BudgetComponentController {
     public BaseResponseDTO<BudgetComponentResponseDTO> getBudgetComponentById(
             @PathVariable String anggaranId, @PathVariable String id) {
         return BaseResponseDTO.ok(components.getBudgetComponentById(anggaranId, id));
+    }
+
+    @GetMapping("/bahan-baku")
+    public BaseResponseDTO<List<MaterialChoiceResponseDTO>> getMaterialChoices(@PathVariable String anggaranId) {
+        return BaseResponseDTO.ok(components.getMaterialChoices(anggaranId));
     }
 
     @PostMapping

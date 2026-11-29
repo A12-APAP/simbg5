@@ -1,14 +1,15 @@
 package id.ac.ui.cs.apap.simbg5.controller;
 
 import id.ac.ui.cs.apap.simbg5.dto.BaseResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimItemRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ChangeClaimStatusRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimDetailResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimItemResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.UpdateClaimRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claimitem.AddClaimItemRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claim.AddClaimRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claim.ChangeClaimStatusRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.claim.ClaimDetailResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.claimitem.ClaimItemResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.claim.ClaimResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claim.UpdateClaimRequestDTO;
 import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
+import id.ac.ui.cs.apap.simbg5.service.ClaimItemService;
 import id.ac.ui.cs.apap.simbg5.service.ClaimService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -41,9 +42,11 @@ public class ClaimController {
             + TARGET + " == 'DITOLAK') and " + PROCESS + ")";
 
     private final ClaimService claims;
+    private final ClaimItemService items;
 
-    public ClaimController(ClaimService claims) {
+    public ClaimController(ClaimService claims, ClaimItemService items) {
         this.claims = claims;
+        this.items = items;
     }
 
     @GetMapping
@@ -73,11 +76,24 @@ public class ClaimController {
         return BaseResponseDTO.ok(claims.updateClaim(user, id, request));
     }
 
+    @GetMapping("/{id}/item")
+    @PreAuthorize(READ)
+    public BaseResponseDTO<List<ClaimItemResponseDTO>> getClaimItems(CurrentUser user, @PathVariable String id) {
+        return BaseResponseDTO.ok(items.getClaimItems(user, id));
+    }
+
+    @GetMapping("/{id}/item/{itemId}")
+    @PreAuthorize(READ)
+    public BaseResponseDTO<ClaimItemResponseDTO> getClaimItem(CurrentUser user, @PathVariable String id,
+            @PathVariable String itemId) {
+        return BaseResponseDTO.ok(items.getClaimItem(user, id, itemId));
+    }
+
     @PostMapping("/{id}/item")
     @PreAuthorize(SUBMIT)
     public ResponseEntity<BaseResponseDTO<ClaimItemResponseDTO>> addItem(
             CurrentUser user, @PathVariable String id, @Valid @RequestBody AddClaimItemRequestDTO request) {
-        return BaseResponseDTO.of(HttpStatus.CREATED, "Item klaim ditambahkan", claims.addItem(user, id, request))
+        return BaseResponseDTO.of(HttpStatus.CREATED, "Item klaim ditambahkan", items.addItem(user, id, request))
                 .toResponseEntity();
     }
 
@@ -85,13 +101,13 @@ public class ClaimController {
     @PreAuthorize(SUBMIT)
     public BaseResponseDTO<ClaimItemResponseDTO> updateItem(CurrentUser user, @PathVariable String id,
             @PathVariable String itemId, @Valid @RequestBody AddClaimItemRequestDTO request) {
-        return BaseResponseDTO.ok(claims.updateItem(user, id, itemId, request));
+        return BaseResponseDTO.ok(items.updateItem(user, id, itemId, request));
     }
 
     @DeleteMapping("/{id}/item/{itemId}")
     @PreAuthorize(SUBMIT)
     public BaseResponseDTO<Void> deleteItem(CurrentUser user, @PathVariable String id, @PathVariable String itemId) {
-        claims.deleteItem(user, id, itemId);
+        items.deleteItem(user, id, itemId);
         return BaseResponseDTO.of(HttpStatus.OK, "Item klaim dihapus", null);
     }
 

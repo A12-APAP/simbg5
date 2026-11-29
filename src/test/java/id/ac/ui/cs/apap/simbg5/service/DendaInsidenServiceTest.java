@@ -1,13 +1,15 @@
 package id.ac.ui.cs.apap.simbg5.service;
 
+import id.ac.ui.cs.apap.simbg5.query.incident.DendaInsidenServiceImpl;
+import id.ac.ui.cs.apap.simbg5.query.incident.DendaInsidenService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import id.ac.ui.cs.apap.simbg5.client.Mbg2Client;
-import id.ac.ui.cs.apap.simbg5.dto.IncidentResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.incident.IncidentResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.school.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.exception.NotFoundException;
 import id.ac.ui.cs.apap.simbg5.exception.ServiceUnavailableException;
 import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
@@ -22,7 +24,7 @@ class DendaInsidenServiceTest {
             new CurrentUser("OP1", "operator", "Operator", Role.OPERATOR_SEKOLAH, null);
     private static final CurrentUser ADMIN = new CurrentUser("ADMIN", "admin", "Admin", Role.ADMIN, null);
     private final Mbg2Client mbg2 = mock(Mbg2Client.class);
-    private final DendaInsidenService service = new DendaInsidenService(mbg2);
+    private final DendaInsidenService service = new DendaInsidenServiceImpl(mbg2);
 
     @Test
     void scopesOperatorToSchoolsReturnedForTheirAuthenticatedId() {

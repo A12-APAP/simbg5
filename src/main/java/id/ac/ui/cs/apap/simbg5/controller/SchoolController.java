@@ -1,9 +1,8 @@
 package id.ac.ui.cs.apap.simbg5.controller;
 
 import id.ac.ui.cs.apap.simbg5.dto.BaseResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
-import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
-import id.ac.ui.cs.apap.simbg5.service.SchoolService;
+import id.ac.ui.cs.apap.simbg5.dto.response.school.SchoolResponseDTO;
+import id.ac.ui.cs.apap.simbg5.query.school.SchoolService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -25,12 +24,12 @@ public class SchoolController {
     }
 
     @GetMapping
-    public BaseResponseDTO<List<SchoolResponseDTO>> getAllSchool(CurrentUser user) {
-        return BaseResponseDTO.ok(schools.getAllSchool(user));
+    public BaseResponseDTO<List<SchoolResponseDTO>> getAllSchool() {
+        return BaseResponseDTO.ok(schools.getAllSchool());
     }
 
     @GetMapping("/{id}")
-    public BaseResponseDTO<SchoolResponseDTO> getSchoolById(CurrentUser user, @PathVariable String id) {
-        return BaseResponseDTO.ok(schools.getSchoolById(user, id));
+    public BaseResponseDTO<SchoolResponseDTO> getSchoolById(@PathVariable String id) {
+        return BaseResponseDTO.ok(schools.getSchoolById(id));
     }
 }

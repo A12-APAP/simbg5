@@ -1,5 +1,6 @@
 package id.ac.ui.cs.apap.simbg5.service;
 
+import id.ac.ui.cs.apap.simbg5.security.scope.SchoolScope;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -9,14 +10,15 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import id.ac.ui.cs.apap.simbg5.client.Mbg2Client;
-import id.ac.ui.cs.apap.simbg5.dto.AddBudgetRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.BudgetResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.budget.AddBudgetRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.budget.BudgetResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.school.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.exception.BadRequestException;
 import id.ac.ui.cs.apap.simbg5.exception.NotFoundException;
 import id.ac.ui.cs.apap.simbg5.exception.ServiceUnavailableException;
 import id.ac.ui.cs.apap.simbg5.model.Budget;
 import id.ac.ui.cs.apap.simbg5.model.BudgetStatus;
+import id.ac.ui.cs.apap.simbg5.repository.ledger.InvoicePaymentRepository;
 import id.ac.ui.cs.apap.simbg5.repository.BudgetRepository;
 import id.ac.ui.cs.apap.simbg5.repository.BudgetComponentRepository;
 import id.ac.ui.cs.apap.simbg5.repository.SequenceIdGenerator;
@@ -43,7 +45,8 @@ class BudgetServiceTest {
     private final BudgetComponentRepository components = mock(BudgetComponentRepository.class);
     private final SequenceIdGenerator ids = mock(SequenceIdGenerator.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-26T01:00:00Z"), ZoneOffset.UTC);
-    private final BudgetService service = new BudgetServiceImpl(budgets, components, ids, mbg2, clock);
+    private final BudgetService service = new BudgetServiceImpl(budgets, components, ids, mbg2, clock,
+            mock(SchoolScope.class), mock(InvoicePaymentRepository.class));
 
     @Test
     void createsOnEqualDatesWithExactAmountAndInjectedClock() {

@@ -6,15 +6,15 @@ import static org.mockito.Mockito.when;
 
 import id.ac.ui.cs.apap.simbg5.client.MaterialCatalog;
 import id.ac.ui.cs.apap.simbg5.client.Mbg2Client;
-import id.ac.ui.cs.apap.simbg5.dto.AddBudgetRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.AddBudgetComponentRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimItemRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ChangeClaimStatusRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimDetailResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimItemResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimStatusLogResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.budget.AddBudgetRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.budgetcomponent.AddBudgetComponentRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claimitem.AddClaimItemRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claim.AddClaimRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claim.ChangeClaimStatusRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.claim.ClaimDetailResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.claimitem.ClaimItemResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.claim.ClaimStatusLogResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.school.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.exception.BadRequestException;
 import id.ac.ui.cs.apap.simbg5.exception.ConflictException;
 import id.ac.ui.cs.apap.simbg5.model.BudgetStatus;
@@ -24,6 +24,7 @@ import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
 import id.ac.ui.cs.apap.simbg5.security.Role;
 import id.ac.ui.cs.apap.simbg5.service.BudgetService;
 import id.ac.ui.cs.apap.simbg5.service.BudgetComponentService;
+import id.ac.ui.cs.apap.simbg5.service.ClaimItemService;
 import id.ac.ui.cs.apap.simbg5.service.ClaimService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -65,6 +66,9 @@ class ClaimWorkflowIT {
     private BudgetComponentService components;
     @Autowired
     private ClaimService claims;
+
+    @Autowired
+    private ClaimItemService claimItems;
     @Autowired
     private PlatformTransactionManager transactions;
     @Autowired
@@ -89,10 +93,10 @@ class ClaimWorkflowIT {
         assertThatThrownBy(() -> transition(created, ClaimStatus.DIAJUKAN)).isInstanceOf(BadRequestException.class);
         assertThat(claims.getClaimById(ADMIN, created.id())).isEqualTo(created);
 
-        var firstItem = claims.addItem(ADMIN, created.id(), item(f, 60));
-        var secondItem = claims.addItem(ADMIN, created.id(), item(f, 40));
-        claims.deleteItem(ADMIN, created.id(), firstItem.id());
-        claims.updateItem(ADMIN, created.id(), secondItem.id(), item(f, 100));
+        var firstItem = claimItems.addItem(ADMIN, created.id(), item(f, 60));
+        var secondItem = claimItems.addItem(ADMIN, created.id(), item(f, 40));
+        claimItems.deleteItem(ADMIN, created.id(), firstItem.id());
+        claimItems.updateItem(ADMIN, created.id(), secondItem.id(), item(f, 100));
         var submitted = transition(created, ClaimStatus.DIAJUKAN);
         assertThat(submitted.totalClaim()).isEqualTo(100);
         assertThat(submitted.items()).extracting(ClaimItemResponseDTO::id).containsExactly(secondItem.id());
@@ -105,8 +109,8 @@ class ClaimWorkflowIT {
     void simultaneousItemAddsKeepCapacityAndHeaderTotalConsistent() throws Exception {
         var f = fixture();
         var claim = draft(f, item(f, 10));
-        assertOneSuccess(() -> claims.addItem(ADMIN, claim.id(), item(f, 50)),
-                () -> claims.addItem(ADMIN, claim.id(), item(f, 50)));
+        assertOneSuccess(() -> claimItems.addItem(ADMIN, claim.id(), item(f, 50)),
+                () -> claimItems.addItem(ADMIN, claim.id(), item(f, 50)));
         var detail = claims.getClaimById(ADMIN, claim.id());
         assertThat(detail.items()).hasSize(2);
         assertThat(detail.totalClaim()).isEqualTo(60);
@@ -167,7 +171,8 @@ class ClaimWorkflowIT {
                 .isEqualTo(60);
         assertThat(transition(first, ClaimStatus.DRAFT).totalClaim()).isEqualTo(60);
         var third = draft(f);
-        assertThatThrownBy(() -> claims.addItem(ADMIN, third.id(), item(f, 1))).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> claimItems.addItem(ADMIN, third.id(), item(f, 1)))
+                .isInstanceOf(ConflictException.class);
     }
 
     @Test
@@ -212,8 +217,8 @@ class ClaimWorkflowIT {
         try (var pool = Executors.newFixedThreadPool(2)) {
             var waiting = new TransactionTemplate(transactions).execute(status -> {
                 jdbc.queryForObject("select id from anggaran where id = ? for update", String.class, left.budget());
-                var blocked = pool.submit(() -> claims.addItem(ADMIN, first.id(), item(left, 10)));
-                var independent = pool.submit(() -> claims.addItem(ADMIN, second.id(), item(right, 10)));
+                var blocked = pool.submit(() -> claimItems.addItem(ADMIN, first.id(), item(left, 10)));
+                var independent = pool.submit(() -> claimItems.addItem(ADMIN, second.id(), item(right, 10)));
                 try {
                     assertThat(independent.get(10, TimeUnit.SECONDS).amount()).isEqualTo(10);
                     assertThat(PostgresLockProbe.waitForBudgetLock(jdbc)).isTrue();
@@ -256,7 +261,7 @@ class ClaimWorkflowIT {
     private ClaimDetailResponseDTO draft(Fixture f, AddClaimItemRequestDTO... requestItems) {
         var claim = claims.createClaim(ADMIN, new AddClaimRequestDTO(f.budget(), DATE, null));
         for (var request : requestItems) {
-            claims.addItem(ADMIN, claim.id(), request);
+            claimItems.addItem(ADMIN, claim.id(), request);
         }
         return claims.getClaimById(ADMIN, claim.id());
     }
@@ -272,7 +277,7 @@ class ClaimWorkflowIT {
     }
 
     private void replace(ClaimDetailResponseDTO claim, Fixture f, long amount) {
-        claims.updateItem(ADMIN, claim.id(), claim.items().getFirst().id(), item(f, amount));
+        claimItems.updateItem(ADMIN, claim.id(), claim.items().getFirst().id(), item(f, amount));
     }
 
     private static AddClaimItemRequestDTO item(Fixture f, long amount) {

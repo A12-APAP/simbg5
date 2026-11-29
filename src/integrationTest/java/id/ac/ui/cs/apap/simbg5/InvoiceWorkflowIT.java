@@ -5,19 +5,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import id.ac.ui.cs.apap.simbg5.client.MaterialCatalog;
 import id.ac.ui.cs.apap.simbg5.client.Mbg2Client;
-import id.ac.ui.cs.apap.simbg5.dto.AddBudgetComponentRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.AddBudgetRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimItemRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ChangeClaimStatusRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.InvoiceDtos.CancelInvoiceRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.InvoiceDtos.CreateInvoiceRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.InvoiceDtos.RecordPaymentRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.budgetcomponent.AddBudgetComponentRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.budget.AddBudgetRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claimitem.AddClaimItemRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claim.AddClaimRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claim.ChangeClaimStatusRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.paymentinvoice.CancelInvoiceRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.paymentinvoice.CreateInvoiceRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.paymentinvoice.RecordPaymentRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.school.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.exception.ConflictException;
 import id.ac.ui.cs.apap.simbg5.model.BudgetStatus;
 import id.ac.ui.cs.apap.simbg5.model.ClaimStatus;
@@ -27,8 +28,9 @@ import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
 import id.ac.ui.cs.apap.simbg5.security.Role;
 import id.ac.ui.cs.apap.simbg5.service.BudgetComponentService;
 import id.ac.ui.cs.apap.simbg5.service.BudgetService;
+import id.ac.ui.cs.apap.simbg5.service.ClaimItemService;
 import id.ac.ui.cs.apap.simbg5.service.ClaimService;
-import id.ac.ui.cs.apap.simbg5.service.InvoiceService;
+import id.ac.ui.cs.apap.simbg5.service.PaymentInvoiceService;
 import id.ac.ui.cs.apap.simbg5.support.JwtTestTokens;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -49,6 +51,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -68,10 +72,15 @@ class InvoiceWorkflowIT {
     private BudgetComponentService components;
     @Autowired
     private ClaimService claims;
+
     @Autowired
-    private InvoiceService invoices;
+    private ClaimItemService claimItems;
+    @Autowired
+    private PaymentInvoiceService invoices;
     @Autowired
     private MockMvc mvc;
+    @Autowired
+    private PlatformTransactionManager transactions;
     @MockitoBean
     private MaterialCatalog catalog;
     @MockitoBean
@@ -141,14 +150,78 @@ class InvoiceWorkflowIT {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void historyAndPaymentLedgerRollBackWithTheParentTransaction() {
+        var claim = claims.getClaimById(ADMIN, approveClaim());
+        var invoice = invoices.createInvoice(ADMIN,
+                new CreateInvoiceRequestDTO(claim.id(), DATE, DATE.plusDays(1)));
+        var draft = claims.createClaim(ADMIN, new AddClaimRequestDTO(claim.anggaranId(), DATE, null));
+
+        new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
+            claims.changeStatus(ADMIN, draft.id(), new ChangeClaimStatusRequestDTO(ClaimStatus.DIBATALKAN, null));
+            invoices.recordPayment(ADMIN, invoice.invoiceNumber(), payment(25, "ROLLBACK"));
+            transaction.setRollbackOnly();
+        });
+
+        var restoredDraft = claims.getClaimById(ADMIN, draft.id());
+        assertThat(restoredDraft.status()).isEqualTo(ClaimStatus.DRAFT);
+        assertThat(restoredDraft.statusHistory()).isEqualTo(draft.statusHistory());
+        var restoredInvoice = invoices.getInvoiceByNumber(ADMIN, invoice.invoiceNumber());
+        assertThat(restoredInvoice.payments()).isEmpty();
+        assertThat(restoredInvoice.remainingAmount()).isEqualTo(100);
+        assertThat(invoices.recordPayment(ADMIN, invoice.invoiceNumber(), payment(25, "ROLLBACK")).paidAmount())
+                .isEqualTo(25);
+    }
+
+    @Test
+    void internalBudgetAndRealizationUseSchoolPeriodAndActualPayments() throws Exception {
+        String reportSchool = "SKL-REPORT";
+        when(mbg2.findSekolah(reportSchool)).thenReturn(Optional.of(
+                new SchoolResponseDTO(reportSchool, "SD Report", "SD", "Alamat")));
+        var claim = claims.getClaimById(ADMIN, approveClaim(reportSchool));
+        var invoice = invoices.createInvoice(ADMIN,
+                new CreateInvoiceRequestDTO(claim.id(), DATE, DATE.plusDays(2)));
+        invoices.recordPayment(ADMIN, invoice.invoiceNumber(), payment(30, "IN-PERIOD"));
+        invoices.recordPayment(ADMIN, invoice.invoiceNumber(),
+                new RecordPaymentRequestDTO(BigDecimal.valueOf(20), DATE.plusDays(1), "OUTSIDE-PERIOD"));
+
+        String key = "X-API-KEY";
+        String list = "/api/internal/anggaran";
+        String realized = "/api/internal/serapan";
+        mvc.perform(get(list)).andExpect(status().isUnauthorized());
+        mvc.perform(get(realized).header(key, "invalid")).andExpect(status().isUnauthorized());
+        mvc.perform(get(list).header(key, JwtTestTokens.API_KEY).param("sekolahId", reportSchool)
+                        .param("tanggalAwal", DATE.toString()).param("tanggalAkhir", DATE.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(claim.anggaranId()))
+                .andExpect(jsonPath("$.data[0].totalAllocated").value(100));
+        mvc.perform(get(realized).header(key, JwtTestTokens.API_KEY).param("sekolahId", reportSchool)
+                        .param("tanggalAwal", DATE.toString()).param("tanggalAkhir", DATE.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.totalAnggaran").value(100))
+                .andExpect(jsonPath("$.data.totalAlokasi").value(100))
+                .andExpect(jsonPath("$.data.realisasiAnggaran").value(30))
+                .andExpect(jsonPath("$.data.sisaAnggaran").value(70))
+                .andExpect(jsonPath("$.data.persentaseSerapan").value(30));
+        mvc.perform(get(realized).header(key, JwtTestTokens.API_KEY).param("sekolahId", "missing"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.realisasiAnggaran").value(0));
+        mvc.perform(get(list).header(key, JwtTestTokens.API_KEY)
+                        .param("tanggalAwal", DATE.plusDays(1).toString()).param("tanggalAkhir", DATE.toString()))
+                .andExpect(status().isBadRequest());
+    }
+
     private String approveClaim() {
-        String budget = budgets.createBudget(new AddBudgetRequestDTO(SCHOOL, DATE, DATE, BigDecimal.valueOf(100),
+        return approveClaim(SCHOOL);
+    }
+
+    private String approveClaim(String schoolId) {
+        String budget = budgets.createBudget(new AddBudgetRequestDTO(schoolId, DATE, DATE, BigDecimal.valueOf(100),
                 BudgetStatus.AKTIF, null)).id();
         var request = new AddBudgetComponentRequestDTO(MATERIAL, BigDecimal.valueOf(100),
                 BigDecimal.valueOf(100), RateBasis.TOTAL, null);
         String component = components.addBudgetComponent(budget, request).id();
         String claim = claims.createClaim(ADMIN, new AddClaimRequestDTO(budget, DATE, null)).id();
-        claims.addItem(ADMIN, claim, new AddClaimItemRequestDTO(component, "Beras", BigDecimal.ONE,
+        claimItems.addItem(ADMIN, claim, new AddClaimItemRequestDTO(component, "Beras", BigDecimal.ONE,
                 BigDecimal.valueOf(100)));
         for (var state : List.of(ClaimStatus.DIAJUKAN, ClaimStatus.DIVERIFIKASI, ClaimStatus.DISETUJUI)) {
             claims.changeStatus(ADMIN, claim, new ChangeClaimStatusRequestDTO(state, null));

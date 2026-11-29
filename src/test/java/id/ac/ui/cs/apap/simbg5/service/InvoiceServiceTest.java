@@ -7,22 +7,21 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimDetailResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.InvoiceDtos.CancelInvoiceRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.InvoiceDtos.CreateInvoiceRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.InvoiceDtos.RecordPaymentRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.claim.ClaimDetailResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.paymentinvoice.CancelInvoiceRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.paymentinvoice.CreateInvoiceRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.paymentinvoice.RecordPaymentRequestDTO;
 import id.ac.ui.cs.apap.simbg5.exception.BadRequestException;
 import id.ac.ui.cs.apap.simbg5.exception.ConflictException;
 import id.ac.ui.cs.apap.simbg5.exception.NotFoundException;
 import id.ac.ui.cs.apap.simbg5.model.Claim;
 import id.ac.ui.cs.apap.simbg5.model.ClaimStatus;
-import id.ac.ui.cs.apap.simbg5.model.InvoicePayment;
+import id.ac.ui.cs.apap.simbg5.repository.ledger.InvoicePayment;
 import id.ac.ui.cs.apap.simbg5.model.InvoiceStatus;
 import id.ac.ui.cs.apap.simbg5.model.PaymentInvoice;
-import id.ac.ui.cs.apap.simbg5.repository.BudgetRepository;
 import id.ac.ui.cs.apap.simbg5.repository.ClaimRepository;
-import id.ac.ui.cs.apap.simbg5.repository.InvoiceNumberRepository;
-import id.ac.ui.cs.apap.simbg5.repository.InvoicePaymentRepository;
+import id.ac.ui.cs.apap.simbg5.repository.numbering.InvoiceNumberRepository;
+import id.ac.ui.cs.apap.simbg5.repository.ledger.InvoicePaymentRepository;
 import id.ac.ui.cs.apap.simbg5.repository.PaymentInvoiceRepository;
 import id.ac.ui.cs.apap.simbg5.repository.SequenceIdGenerator;
 import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
@@ -47,13 +46,13 @@ class InvoiceServiceTest {
     private final PaymentInvoiceRepository invoices = mock(PaymentInvoiceRepository.class);
     private final InvoicePaymentRepository payments = mock(InvoicePaymentRepository.class);
     private final ClaimRepository claims = mock(ClaimRepository.class);
-    private final BudgetRepository budgets = mock(BudgetRepository.class);
+    private final BudgetService budgets = mock(BudgetService.class);
     private final InvoiceNumberRepository numbers = mock(InvoiceNumberRepository.class);
     private final SequenceIdGenerator ids = mock(SequenceIdGenerator.class);
-    private final ClaimFinancialIntegrity finance = mock(ClaimFinancialIntegrity.class);
     private final ClaimService claimService = mock(ClaimService.class);
-    private final InvoiceService service = new InvoiceServiceImpl(invoices, payments, claims, budgets, numbers,
-            ids, finance, claimService, Clock.fixed(NOW.toInstant(), NOW.getOffset()));
+    private final PaymentInvoiceService service = new PaymentInvoiceServiceImpl(
+            invoices, payments, claims, budgets, numbers, ids, claimService,
+            Clock.fixed(NOW.toInstant(), NOW.getOffset()));
     private final Claim claim = new Claim("CLM1", "ANG1", DATE, null, ADMIN.id(), NOW);
     private PaymentInvoice invoice;
 
@@ -65,14 +64,14 @@ class InvoiceServiceTest {
         when(detail.id()).thenReturn(claim.getId());
         when(detail.claimDate()).thenReturn(DATE);
         when(detail.items()).thenReturn(List.of());
-        when(claimService.getClaimById(ADMIN, claim.getId())).thenReturn(detail);
+        when(claimService.getClaimForInvoice(ADMIN, claim.getId())).thenReturn(detail);
         when(invoices.findByNumberForUpdate(NUMBER)).thenReturn(Optional.of(invoice));
         when(invoices.findById(NUMBER)).thenReturn(Optional.of(invoice));
         when(invoices.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(claims.findBudgetId(claim.getId())).thenReturn(Optional.of("ANG1"));
         when(claims.findById(claim.getId())).thenReturn(Optional.of(claim));
-        when(budgets.findByIdForUpdate("ANG1"))
-                .thenReturn(Optional.of(mock(id.ac.ui.cs.apap.simbg5.model.Budget.class)));
+        when(budgets.lockBudget("ANG1"))
+                .thenReturn(mock(id.ac.ui.cs.apap.simbg5.model.Budget.class));
         when(numbers.nextInvoiceNumber(2026)).thenReturn(NUMBER);
     }
 
@@ -87,7 +86,7 @@ class InvoiceServiceTest {
         assertThat(issued.status()).isEqualTo(InvoiceStatus.BELUM_DIBAYAR);
         assertThat(issued.totalAmount()).isEqualTo(100);
         assertThat(issued.invoiceNumber()).isEqualTo(NUMBER);
-        verify(finance).validateReservation(claim);
+        verify(claimService).validateReservation(claim);
         when(invoices.existsByClaim_Id(claim.getId())).thenReturn(true);
         assertThatThrownBy(() -> service.createInvoice(ADMIN, request)).isInstanceOf(ConflictException.class);
     }

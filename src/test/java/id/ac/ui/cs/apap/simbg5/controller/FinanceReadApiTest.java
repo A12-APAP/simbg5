@@ -1,0 +1,161 @@
+package id.ac.ui.cs.apap.simbg5.controller;
+
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import id.ac.ui.cs.apap.simbg5.client.Mbg2Client;
+import id.ac.ui.cs.apap.simbg5.client.Mbg3Client;
+import id.ac.ui.cs.apap.simbg5.client.Mbg4Client;
+import id.ac.ui.cs.apap.simbg5.client.Mbg4Client.PurchaseOrder;
+import id.ac.ui.cs.apap.simbg5.config.CorsProperties;
+import id.ac.ui.cs.apap.simbg5.config.JwtConfig;
+import id.ac.ui.cs.apap.simbg5.config.SecurityConfig;
+import id.ac.ui.cs.apap.simbg5.config.TimeConfig;
+import id.ac.ui.cs.apap.simbg5.config.WebConfig;
+import id.ac.ui.cs.apap.simbg5.dto.response.school.SchoolResponseDTO;
+import id.ac.ui.cs.apap.simbg5.exception.ServiceUnavailableException;
+import id.ac.ui.cs.apap.simbg5.model.Budget;
+import id.ac.ui.cs.apap.simbg5.model.BudgetStatus;
+import id.ac.ui.cs.apap.simbg5.model.Claim;
+import id.ac.ui.cs.apap.simbg5.repository.ledger.InvoicePaymentRepository;
+import id.ac.ui.cs.apap.simbg5.repository.BudgetComponentRepository;
+import id.ac.ui.cs.apap.simbg5.repository.BudgetRepository;
+import id.ac.ui.cs.apap.simbg5.repository.ClaimRepository;
+import id.ac.ui.cs.apap.simbg5.repository.ledger.ClaimStatusLogRepository;
+import id.ac.ui.cs.apap.simbg5.repository.SequenceIdGenerator;
+import id.ac.ui.cs.apap.simbg5.security.BaseResponseWriter;
+import id.ac.ui.cs.apap.simbg5.security.SecurityProperties;
+import id.ac.ui.cs.apap.simbg5.service.BudgetComponentServiceImpl;
+import id.ac.ui.cs.apap.simbg5.service.BudgetServiceImpl;
+import id.ac.ui.cs.apap.simbg5.repository.ClaimItemRepository;
+import id.ac.ui.cs.apap.simbg5.service.ClaimServiceImpl;
+import id.ac.ui.cs.apap.simbg5.security.scope.SchoolScope;
+import id.ac.ui.cs.apap.simbg5.support.JwtTestTokens;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpHeaders;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+
+@WebMvcTest({ClaimSelectionController.class, ClaimProcurementController.class, InternalFinanceController.class})
+@Import({SecurityConfig.class, JwtConfig.class, WebConfig.class, BaseResponseWriter.class, TimeConfig.class,
+        BudgetServiceImpl.class, BudgetComponentServiceImpl.class, ClaimServiceImpl.class,
+        SchoolScope.class})
+@EnableConfigurationProperties({SecurityProperties.class, CorsProperties.class})
+@ActiveProfiles("test")
+class FinanceReadApiTest {
+
+    private static final LocalDate DATE = LocalDate.of(2026, 11, 27);
+    private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-11-27T08:00:00+07:00");
+    private static final String AUTH = HttpHeaders.AUTHORIZATION;
+    private static final String HEAD = JwtTestTokens.bearer("KEPALA_SPPG");
+    private static final String COORDINATOR = JwtTestTokens.bearer("KOORDINATOR_BGN");
+    private static final String ADMIN = JwtTestTokens.bearer("ADMIN");
+    private static final String SCHOOL = "SKL1";
+    private static final String KITCHEN = JwtTestTokens.DAPUR_ID;
+    private static final String BUDGET = "ANG1";
+    private static final String CLAIM = "CLM1";
+
+    @Autowired
+    private MockMvc mvc;
+    @MockitoBean
+    private InvoicePaymentRepository payments;
+
+    @MockitoBean
+    private Mbg3Client mbg3;
+    @MockitoBean
+    private Mbg4Client mbg4;
+    @MockitoBean
+    private Mbg2Client mbg2;
+    @MockitoBean
+    private BudgetComponentRepository components;
+    @MockitoBean
+    private BudgetRepository budgetRepository;
+    @MockitoBean
+    private ClaimRepository claims;
+    @MockitoBean
+    private ClaimItemRepository claimItems;
+    @MockitoBean
+    private ClaimStatusLogRepository history;
+    @MockitoBean
+    private SequenceIdGenerator ids;
+    @MockitoBean
+    private PlatformTransactionManager transactions;
+
+    @Test
+    void exposesOnlyKitchenSelectorsToKepala() throws Exception {
+        String root = "/api/claim/anggaran";
+        String detail = root + "/" + BUDGET + "/komponen";
+        when(mbg3.listSchoolIds(KITCHEN)).thenReturn(Set.of(SCHOOL));
+        when(budgetRepository.findSchoolId(BUDGET)).thenReturn(Optional.of(SCHOOL));
+        var newest = Sort.by(Sort.Direction.DESC, "createdAt", "id");
+        when(budgetRepository.findAllBySchoolIdIn(Set.of(SCHOOL), newest)).thenReturn(List.of(budget()));
+        when(budgetRepository.existsById(BUDGET)).thenReturn(true);
+        when(mbg2.listSekolah()).thenReturn(List.of(new SchoolResponseDTO(SCHOOL, "Sekolah", null, null)));
+        mvc.perform(get(root).header(AUTH, HEAD)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].sekolahId").value(SCHOOL));
+        mvc.perform(get(root).header(AUTH, ADMIN)).andExpect(status().isOk());
+        mvc.perform(get(detail).header(AUTH, HEAD)).andExpect(status().isOk());
+        mvc.perform(get(detail).header(AUTH, ADMIN)).andExpect(status().isOk());
+        mvc.perform(get(root).header(AUTH, COORDINATOR)).andExpect(status().isForbidden());
+        mvc.perform(get(root + "/unknown/komponen").header(AUTH, HEAD)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void forwardsProcurementReadsWithScopeAndOutageHandling() throws Exception {
+        when(claims.findById(CLAIM)).thenReturn(Optional.of(claim()));
+        when(budgetRepository.findSchoolId(BUDGET)).thenReturn(Optional.of(SCHOOL));
+        when(mbg3.listSchoolIds(KITCHEN)).thenReturn(Set.of(SCHOOL));
+        String path = "/api/claim/" + CLAIM + "/pengadaan";
+        String detail = path + "/PO1";
+        mvc.perform(get(path).header(AUTH, HEAD).param("tanggalAwal", "2026-11-28")
+                .param("tanggalAkhir", "2026-11-27")).andExpect(status().isBadRequest());
+        verifyNoInteractions(mbg4);
+        var order = new PurchaseOrder("PO1", KITCHEN, "Supplier", DATE, "DITUTUP", List.of(), 250);
+        when(mbg4.listEligibleOrders(KITCHEN, null, null)).thenReturn(List.of(order));
+        when(mbg4.requireEligibleOrder("PO1")).thenReturn(order);
+        mvc.perform(get(path).header(AUTH, HEAD)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].totalNilaiDiterima").value(250));
+        mvc.perform(get(detail).header(AUTH, HEAD)).andExpect(status().isOk());
+        when(mbg4.listEligibleOrders(null, null, null)).thenThrow(new ServiceUnavailableException("MBG4 down"));
+        mvc.perform(get(path).header(AUTH, COORDINATOR)).andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void internalDetailsRequireAnApiKeyAndUseLocalFinanceData() throws Exception {
+        when(budgetRepository.findById(BUDGET)).thenReturn(Optional.of(budget()));
+        when(budgetRepository.existsById(BUDGET)).thenReturn(true);
+        when(claims.findById(CLAIM)).thenReturn(Optional.of(claim()));
+        String path = "/api/internal/anggaran/" + BUDGET;
+        mvc.perform(get(path).header(AUTH, ADMIN)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("X-API-KEY", JwtTestTokens.API_KEY)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.anggaran.id").value(BUDGET));
+        mvc.perform(get("/api/internal/claim/" + CLAIM).header("X-API-KEY", JwtTestTokens.API_KEY))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("DRAFT"));
+        mvc.perform(get("/api/internal/claim/missing").header("X-API-KEY", JwtTestTokens.API_KEY))
+                .andExpect(status().isNotFound());
+        verifyNoInteractions(mbg2, mbg3, mbg4);
+    }
+
+    private static Budget budget() {
+        return new Budget(BUDGET, SCHOOL, DATE, DATE, 100, BudgetStatus.AKTIF, null, NOW);
+    }
+
+    private static Claim claim() {
+        return new Claim(CLAIM, BUDGET, DATE, null, JwtTestTokens.USER_ID, NOW);
+    }
+}

@@ -1,9 +1,9 @@
 package id.ac.ui.cs.apap.simbg5.controller;
 
 import id.ac.ui.cs.apap.simbg5.dto.BaseResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.DashboardResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.dashboard.DashboardResponseDTO;
 import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
-import id.ac.ui.cs.apap.simbg5.service.DashboardService;
+import id.ac.ui.cs.apap.simbg5.query.dashboard.DashboardService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;

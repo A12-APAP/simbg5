@@ -1,5 +1,8 @@
 package id.ac.ui.cs.apap.simbg5.service;
 
+import id.ac.ui.cs.apap.simbg5.repository.ClaimItemRepository;
+import id.ac.ui.cs.apap.simbg5.model.ClaimStatus;
+import id.ac.ui.cs.apap.simbg5.security.scope.SchoolScope;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,7 +14,9 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import id.ac.ui.cs.apap.simbg5.client.MaterialCatalog;
-import id.ac.ui.cs.apap.simbg5.dto.AddBudgetComponentRequestDTO;
+import id.ac.ui.cs.apap.simbg5.client.Mbg2Client;
+import id.ac.ui.cs.apap.simbg5.repository.ledger.InvoicePaymentRepository;
+import id.ac.ui.cs.apap.simbg5.dto.request.budgetcomponent.AddBudgetComponentRequestDTO;
 import id.ac.ui.cs.apap.simbg5.exception.BadRequestException;
 import id.ac.ui.cs.apap.simbg5.exception.NotFoundException;
 import id.ac.ui.cs.apap.simbg5.exception.ServiceUnavailableException;
@@ -47,11 +52,14 @@ class BudgetComponentServiceTest {
     private final BudgetComponentRepository components = mock(BudgetComponentRepository.class);
     private final SequenceIdGenerator ids = mock(SequenceIdGenerator.class);
     private final MaterialCatalog catalog = mock(MaterialCatalog.class);
-    private final ComponentUsagePolicy usage = mock(ComponentUsagePolicy.class);
+    private final ClaimItemRepository usage = mock(ClaimItemRepository.class);
     private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
     private final SimpleTransactionStatus status = new SimpleTransactionStatus();
+    private final BudgetService budgetService =
+            new BudgetServiceImpl(budgets, components, ids, mock(Mbg2Client.class), CLOCK,
+                    mock(SchoolScope.class), mock(InvoicePaymentRepository.class));
     private final BudgetComponentService service = new BudgetComponentServiceImpl(budgets, components, ids,
-            Optional.of(catalog), Optional.of(usage), CLOCK, transactions);
+            Optional.of(catalog), usage, CLOCK, transactions, budgetService);
 
     @BeforeEach
     void configureBudgetAndCatalog() {
@@ -149,13 +157,15 @@ class BudgetComponentServiceTest {
         when(transactions.getTransaction(any())).thenReturn(status);
         when(components.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
+        when(usage.usage(component.getId(), "", "", ClaimStatus.RESERVING))
+                .thenReturn(mock(ClaimItemRepository.Usage.class));
         var result = service.updateBudgetComponent(BUDGET, component.getId(), request("60", "1"));
         assertThat(result.allocatedAmount()).isEqualTo(60);
         assertThat(result.componentName()).isEqualTo("Test material name");
         assertThat(result.createdAt()).isEqualTo(NOW.minusDays(1));
         var order = org.mockito.Mockito.inOrder(budgets, usage, components);
         order.verify(budgets).findByIdForUpdate(BUDGET);
-        order.verify(usage).validateUpdate(component.getId(), 60, 1);
+        order.verify(usage).usage(component.getId(), "", "", ClaimStatus.RESERVING);
         order.verify(components).saveAndFlush(component);
     }
 

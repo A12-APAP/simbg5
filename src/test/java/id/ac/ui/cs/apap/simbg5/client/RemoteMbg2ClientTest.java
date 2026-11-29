@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
-import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.school.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.exception.ServiceUnavailableException;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -126,12 +126,61 @@ class RemoteMbg2ClientTest {
         }
     }
 
+    @Test
+    void readsTheProposedPenaltyContractOnlyWithExplicitPaths() throws IOException {
+        server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext("/api/internal/test-penalties", exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            String row = """
+                    {"id":"P1","incidentId":"I1","sekolahId":"SKL1","jenisDenda":"fixture","nominal":12500,
+                     "alasan":"Uji","status":"fixture","ditetapkanAt":"2026-11-26T09:00:00+07:00","ditetapkanBy":"A1"}
+                    """;
+            String data = path.endsWith("/P1") ? row : "[" + row + "]";
+            byte[] payload = ("{\"status\":200,\"data\":" + data + "}").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, payload.length);
+            try (exchange) {
+                exchange.getResponseBody().write(payload);
+            }
+        });
+        server.start();
+
+        var penalty = penaltyClient().listPenalties().getFirst();
+        assertThat(penalty.id()).isEqualTo("P1");
+        assertThat(penalty.sekolahId()).isEqualTo("SKL1");
+        assertThat(penalty.nominal()).isEqualByComparingTo("12500");
+        assertThat(penaltyClient().findPenalty("P1")).contains(penalty);
+        assertThatThrownBy(() -> client().listPenalties()).isInstanceOf(ServiceUnavailableException.class);
+        assertThatThrownBy(() -> client().findPenalty("P1")).isInstanceOf(ServiceUnavailableException.class);
+    }
+
+    @Test
+    void distinguishesMissingPenaltyFromUnavailableList() throws IOException {
+        server = ClientTestSupport.server(404, exchange -> { });
+        assertThat(penaltyClient().findPenalty("missing")).isEmpty();
+        assertThatThrownBy(() -> penaltyClient().listPenalties()).isInstanceOf(ServiceUnavailableException.class);
+    }
+
+    @Test
+    void mapsPenaltyProviderFailureToServiceUnavailable() throws IOException {
+        server = ClientTestSupport.server(503, exchange -> { });
+        assertThatThrownBy(() -> penaltyClient().findPenalty("P1")).isInstanceOf(ServiceUnavailableException.class);
+    }
+
+    private RemoteMbg2Client penaltyClient() {
+        return client("/api/internal/test-penalties", "/api/internal/test-penalties/{id}");
+    }
+
     private RemoteMbg2Client client() {
+        return client("", "");
+    }
+
+    private RemoteMbg2Client client(String listPath, String detailPath) {
         String url = ClientTestSupport.url(server);
         var defaults = ClientTestSupport.properties(url);
         var settings = new ClientProperties(defaults.connectTimeout(), defaults.readTimeout(),
                 Map.of("mbg2", URI.create(url)), defaults.circuitBreaker());
         var factory = new InternalApiClientFactory(settings, ClientTestSupport.SECURITY);
-        return new RemoteMbg2Client(new RemoteServiceCaller(factory, settings));
+        return new RemoteMbg2Client(new RemoteServiceCaller(factory, settings), listPath, detailPath);
     }
 }

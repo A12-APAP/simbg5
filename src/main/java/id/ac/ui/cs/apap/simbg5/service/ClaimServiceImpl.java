@@ -1,14 +1,18 @@
 package id.ac.ui.cs.apap.simbg5.service;
 
+import id.ac.ui.cs.apap.simbg5.model.BudgetComponent;
+import id.ac.ui.cs.apap.simbg5.repository.ClaimItemRepository;
+import id.ac.ui.cs.apap.simbg5.security.scope.SchoolScope;
+import id.ac.ui.cs.apap.simbg5.client.Mbg4Client;
+import id.ac.ui.cs.apap.simbg5.client.Mbg4Client.PurchaseOrder;
 import id.ac.ui.cs.apap.simbg5.config.TimeConfig;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimItemRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ChangeClaimStatusRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimDetailResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimItemResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimStatusLogResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.UpdateClaimRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claim.AddClaimRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claim.ChangeClaimStatusRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.claim.ClaimDetailResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.claim.ClaimResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.claim.ClaimStatusLogResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claim.UpdateClaimRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.claim.InternalClaimResponseDTO;
 import id.ac.ui.cs.apap.simbg5.exception.BadRequestException;
 import id.ac.ui.cs.apap.simbg5.exception.ConflictException;
 import id.ac.ui.cs.apap.simbg5.exception.ForbiddenException;
@@ -16,13 +20,10 @@ import id.ac.ui.cs.apap.simbg5.exception.NotFoundException;
 import id.ac.ui.cs.apap.simbg5.model.Budget;
 import id.ac.ui.cs.apap.simbg5.model.BudgetStatus;
 import id.ac.ui.cs.apap.simbg5.model.Claim;
-import id.ac.ui.cs.apap.simbg5.model.ClaimItem;
 import id.ac.ui.cs.apap.simbg5.model.ClaimStatus;
-import id.ac.ui.cs.apap.simbg5.model.ClaimStatusLog;
-import id.ac.ui.cs.apap.simbg5.repository.BudgetRepository;
-import id.ac.ui.cs.apap.simbg5.repository.ClaimItemRepository;
+import id.ac.ui.cs.apap.simbg5.repository.ledger.ClaimStatusLog;
 import id.ac.ui.cs.apap.simbg5.repository.ClaimRepository;
-import id.ac.ui.cs.apap.simbg5.repository.ClaimStatusLogRepository;
+import id.ac.ui.cs.apap.simbg5.repository.ledger.ClaimStatusLogRepository;
 import id.ac.ui.cs.apap.simbg5.repository.SequenceIdGenerator;
 import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
 import id.ac.ui.cs.apap.simbg5.security.Role;
@@ -30,39 +31,46 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ClaimServiceImpl implements ClaimService {
-
     private final ClaimRepository claims;
     private final ClaimItemRepository items;
     private final ClaimStatusLogRepository history;
-    private final BudgetRepository budgets;
+    private final BudgetService budgets;
     private final SequenceIdGenerator ids;
-    private final ClaimFinancialIntegrity finance;
+    private final BudgetComponentService components;
+    private final SchoolScope schoolScope;
     private final Clock clock;
+    private final Mbg4Client mbg4;
 
     public ClaimServiceImpl(ClaimRepository claims, ClaimItemRepository items, ClaimStatusLogRepository history,
-                        BudgetRepository budgets, SequenceIdGenerator ids, ClaimFinancialIntegrity finance,
-                        Clock clock) {
+                        BudgetService budgets, SequenceIdGenerator ids, BudgetComponentService components,
+                        Clock clock, SchoolScope schoolScope, Mbg4Client mbg4) {
         this.claims = claims;
         this.items = items;
         this.history = history;
         this.budgets = budgets;
         this.ids = ids;
-        this.finance = finance;
+        this.components = components;
         this.clock = clock;
+        this.mbg4 = mbg4;
+        this.schoolScope = schoolScope;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     @Override
     public List<ClaimResponseDTO> getAllClaims(CurrentUser user) {
-        var rows = user.hasRole(Role.KEPALA_SPPG)
-                ? claims.findBySubmittedByOrderByCreatedAtDescIdDesc(user.id())
+        boolean kepala = user.hasRole(Role.KEPALA_SPPG);
+        Set<String> schoolIds = kepala ? schoolScope.getSchoolIds(user) : Set.of();
+        var rows = kepala
+                ? (schoolIds.isEmpty() ? List.<Claim>of() : claims.findScopedClaims(user.id(), schoolIds))
                 : claims.findAllByOrderByCreatedAtDescIdDesc();
         return rows.stream().map(c -> new ClaimResponseDTO(c.getId(), c.getBudgetId(), c.getClaimDate(),
                 c.getTotalAmount(), c.getStatus())).toList();
@@ -71,29 +79,66 @@ public class ClaimServiceImpl implements ClaimService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     @Override
     public ClaimDetailResponseDTO getClaimById(CurrentUser user, String id) {
-        return toResponse(findScoped(user, id));
+        return toResponse(findClaim(user, id));
+    }
+    @Override
+    public ClaimDetailResponseDTO getClaimForInvoice(CurrentUser user, String id) {
+        return toResponse(findOwnedClaim(user, id));
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public InternalClaimResponseDTO getInternalClaimById(String id) {
+        Claim claim = claims.findById(id).orElseThrow(() -> new NotFoundException("Klaim tidak ditemukan"));
+        return new InternalClaimResponseDTO(claim.getId(), claim.getBudgetId(), claim.getClaimDate(),
+                claim.getStatus(), claim.getTotalAmount(), claim.getApprovedAt());
+    }
+    @Override
+    public List<PurchaseOrder> getProcurementOrders(CurrentUser user, String claimId, LocalDate from, LocalDate to) {
+        String dapurId = getKitchen(user, claimId);
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new BadRequestException("Tanggal awal tidak boleh setelah tanggal akhir");
+        }
+        List<PurchaseOrder> orders = mbg4.listEligibleOrders(dapurId, from, to);
+        if (dapurId == null) {
+            return orders;
+        }
+        return orders.stream().filter(order -> dapurId.equals(order.dapurId())).toList();
+    }
+    @Override
+    public PurchaseOrder getProcurementOrder(CurrentUser user, String claimId, String orderId) {
+        String dapurId = getKitchen(user, claimId);
+        PurchaseOrder order = mbg4.requireEligibleOrder(orderId);
+        if (dapurId != null && !dapurId.equals(order.dapurId())) {
+            throw new NotFoundException("Pesanan pengadaan yang dapat diklaim tidak ditemukan");
+        }
+        return order;
+    }
+
+    private String getKitchen(CurrentUser user, String claimId) {
+        findClaim(user, claimId);
+        return user.hasRole(Role.KEPALA_SPPG) ? user.dapurId() : null;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     @Override
     public ClaimDetailResponseDTO createClaim(CurrentUser user, AddClaimRequestDTO request) {
-        if (user.hasRole(Role.KEPALA_SPPG)) {
-            throw new ForbiddenException("Cakupan anggaran untuk pengajuan Kepala SPPG belum ditetapkan");
-        }
-        Budget budget = lockBudget(request.anggaranId());
+        budgets.requireScope(user, request.anggaranId());
+        Budget budget = budgets.lockBudget(request.anggaranId());
         validateBudget(budget, request.claimDate());
-        var timestamp = now();
-        Claim claim = claims.saveAndFlush(new Claim(ids.next("CLM", "claim_id_seq"), budget.getId(),
-                request.claimDate(), request.description(), user.id(), timestamp));
-        logStatus(claim, user.id(), null, timestamp);
-        return toResponse(claim);
+        OffsetDateTime timestamp = now();
+        Claim claim = new Claim(ids.next("CLM", "claim_id_seq"), budget.getId(),
+                request.claimDate(), request.description(), user.id(), timestamp);
+        Claim savedClaim = claims.saveAndFlush(claim);
+        logStatus(savedClaim, user.id(), null, timestamp);
+        return toResponse(savedClaim);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     @Override
     public ClaimDetailResponseDTO updateClaim(CurrentUser user, String id, UpdateClaimRequestDTO request) {
-        Budget budget = lockBudget(parentOf(id));
-        Claim claim = findScoped(user, id);
+        Budget budget = lockClaimBudget(user, id);
+        Claim claim = findOwnedClaim(user, id);
         requireDraft(claim);
         validateBudget(budget, request.claimDate());
         claim.edit(request.claimDate(), request.description(), now());
@@ -102,36 +147,9 @@ public class ClaimServiceImpl implements ClaimService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     @Override
-    public ClaimItemResponseDTO addItem(CurrentUser user, String claimId, AddClaimItemRequestDTO request) {
-        Claim claim = lockAndFind(user, claimId);
-        requireDraft(claim);
-        return saveClaimItem(claim, newItem(claim), request, now());
-    }
-
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    @Override
-    public ClaimItemResponseDTO updateItem(CurrentUser user, String claimId, String id,
-            AddClaimItemRequestDTO request) {
-        Claim claim = lockAndFind(user, claimId);
-        requireDraft(claim);
-        return saveClaimItem(claim, findItem(claimId, id), request, now());
-    }
-
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    @Override
-    public void deleteItem(CurrentUser user, String claimId, String id) {
-        Claim claim = lockAndFind(user, claimId);
-        requireDraft(claim);
-        ClaimItem item = findItem(claimId, id);
-        long total = ClaimFinancialIntegrity.replaceTotal(claim.getTotalAmount(), item.getAmount(), 0L);
-        claim.recalculate(total, now());
-        items.delete(item);
-    }
-
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    @Override
     public ClaimDetailResponseDTO changeStatus(CurrentUser user, String id, ChangeClaimStatusRequestDTO request) {
-        Claim claim = lockAndFind(user, id);
+        lockClaimBudget(user, id);
+        Claim claim = findOwnedClaim(user, id);
         ClaimStatus next = request.status();
         if ((next == ClaimStatus.DRAFT || next == ClaimStatus.DIBATALKAN)
                 && !user.id().equals(claim.getSubmittedBy())) {
@@ -139,7 +157,7 @@ public class ClaimServiceImpl implements ClaimService {
         }
         validateTransition(claim, next);
         if (next == ClaimStatus.DIAJUKAN || next == ClaimStatus.DISETUJUI || next == ClaimStatus.DRAFT) {
-            finance.validateReservation(claim);
+            validateReservation(claim);
         }
         var timestamp = now();
         switch (next) {
@@ -152,6 +170,76 @@ public class ClaimServiceImpl implements ClaimService {
         }
         logStatus(claim, user.id(), claim.getRejectionReason(), timestamp);
         return toResponse(claim);
+    }
+    @Override
+    public Claim findClaim(CurrentUser user, String id) {
+        Claim claim = findOwnedClaim(user, id);
+        budgets.requireScope(user, claim.getBudgetId());
+        return claim;
+    }
+
+    private Claim findOwnedClaim(CurrentUser user, String id) {
+        Claim claim = claims.findById(id).orElseThrow(ClaimServiceImpl::claimNotFound);
+        if (user.hasRole(Role.KEPALA_SPPG) && !user.id().equals(claim.getSubmittedBy())) {
+            throw claimNotFound();
+        }
+        return claim;
+    }
+
+    @Override
+    public Claim findDraft(CurrentUser user, String id) {
+        Claim claim = findClaim(user, id);
+        requireDraft(claim);
+        return claim;
+    }
+
+    @Override
+    public Claim lockDraft(CurrentUser user, String id) {
+        lockClaimBudget(user, id);
+        Claim claim = findOwnedClaim(user, id);
+        requireDraft(claim);
+        return claim;
+    }
+    private Budget lockClaimBudget(CurrentUser user, String id) {
+        String budgetId = (user.hasRole(Role.KEPALA_SPPG)
+                ? claims.findBudgetIdBySubmitter(id, user.id()) : claims.findBudgetId(id))
+                .orElseThrow(ClaimServiceImpl::claimNotFound);
+        budgets.requireScope(user, budgetId);
+        return budgets.lockBudget(budgetId);
+    }
+    private static NotFoundException claimNotFound() {
+        return new NotFoundException("Klaim tidak ditemukan");
+    }
+
+    private static void requireDraft(Claim claim) {
+        if (claim.getStatus() != ClaimStatus.DRAFT) {
+            throw new ConflictException("Klaim hanya dapat diubah saat berstatus DRAFT");
+        }
+    }
+
+    @Override
+    public void validateReservation(Claim claim) {
+        var claimItems = items.findByClaimIdOrderById(claim.getId());
+        if (claimItems.isEmpty()) {
+            throw new BadRequestException("Klaim harus memiliki minimal satu item");
+        }
+        var byId = new HashMap<String, BudgetComponent>();
+        var allocations = new HashMap<String, Long>();
+        long total = 0L;
+        for (var item : claimItems) {
+            String id = item.getBudgetComponentId();
+            var component = byId.computeIfAbsent(id, key -> components.getComponentForClaim(claim.getBudgetId(), key));
+            long amount = ClaimItemServiceImpl.calculateAmount(component, item.getQuantity(), item.getUnitPrice());
+            if (amount != item.getAmount()) {
+                throw new ConflictException("Nilai item klaim tidak sesuai dengan kuantitas dan harga");
+            }
+            total = ClaimItemServiceImpl.replaceTotal(total, 0L, amount);
+            allocations.merge(id, amount, (previous, added) -> ClaimItemServiceImpl.replaceTotal(previous, 0L, added));
+        }
+        if (total != claim.getTotalAmount()) {
+            throw new ConflictException("Total klaim tidak sesuai dengan jumlah item");
+        }
+        allocations.forEach((id, amount) -> components.validateCapacity(byId.get(id), amount, "", claim.getId()));
     }
 
     private static void validateTransition(Claim claim, ClaimStatus next) {
@@ -178,56 +266,8 @@ public class ClaimServiceImpl implements ClaimService {
         return request.rejectedReason().strip();
     }
 
-    private ClaimItemResponseDTO saveClaimItem(Claim claim, ClaimItem item, AddClaimItemRequestDTO request,
-            OffsetDateTime now) {
-        var line = finance.validateLine(claim.getBudgetId(), request, item.getId());
-        long total = ClaimFinancialIntegrity.replaceTotal(claim.getTotalAmount(), item.getAmount(), line.amount());
-        item.edit(request.budgetComponentId(), request.description().strip(), line.quantity(), line.price(),
-                line.amount());
-        var saved = items.saveAndFlush(item);
-        claim.recalculate(total, now);
-        return toItemResponse(saved);
-    }
-
-    private ClaimItem newItem(Claim claim) {
-        return new ClaimItem(ids.next("CLI", "claim_item_id_seq"), claim);
-    }
-
-    private ClaimItem findItem(String claimId, String id) {
-        return items.findByIdAndClaimId(id, claimId)
-                .orElseThrow(() -> new NotFoundException("Item klaim tidak ditemukan"));
-    }
-
     private void logStatus(Claim claim, String actor, String reason, OffsetDateTime now) {
         history.save(new ClaimStatusLog(claim.getId(), claim.getStatus(), actor, reason, now));
-    }
-
-    private Budget lockBudget(String id) {
-        return budgets.findByIdForUpdate(id).orElseThrow(() -> new NotFoundException("Anggaran tidak ditemukan"));
-    }
-
-    private String parentOf(String claimId) {
-        return claims.findBudgetId(claimId).orElseThrow(ClaimServiceImpl::claimNotFound);
-    }
-
-    private Claim lockAndFind(CurrentUser user, String id) {
-        lockBudget(parentOf(id));
-        return findScoped(user, id);
-    }
-
-    private Claim findScoped(CurrentUser user, String id) {
-        return claims.findById(id).filter(c -> !user.hasRole(Role.KEPALA_SPPG) || user.id().equals(c.getSubmittedBy()))
-                .orElseThrow(ClaimServiceImpl::claimNotFound);
-    }
-
-    private static NotFoundException claimNotFound() {
-        return new NotFoundException("Klaim tidak ditemukan");
-    }
-
-    private static void requireDraft(Claim claim) {
-        if (claim.getStatus() != ClaimStatus.DRAFT) {
-            throw new ConflictException("Klaim hanya dapat diubah saat berstatus DRAFT");
-        }
     }
 
     private static void validateBudget(Budget budget, LocalDate date) {
@@ -248,22 +288,13 @@ public class ClaimServiceImpl implements ClaimService {
     }
 
     private ClaimDetailResponseDTO toResponse(Claim c) {
-        var claimItems =
-                items.findByClaimIdOrderById(c.getId()).stream().map(ClaimServiceImpl::toItemResponse).toList();
-        var logs = history.findByClaimIdOrderById(c.getId()).stream()
-                .map(h -> new ClaimStatusLogResponseDTO(h.getStatus(), h.getActorId(), h.getReason(),
-                        jakarta(h.getOccurredAt())))
-                .toList();
+        var claimItems = items.findByClaimIdOrderById(c.getId()).stream()
+                .map(ClaimItemServiceImpl::toItemResponse).toList();
+        var logs = history.findByClaimIdOrderById(c.getId()).stream().map(h -> new ClaimStatusLogResponseDTO(
+                h.status(), h.actorId(), h.reason(), jakarta(h.occurredAt()))).toList();
         return new ClaimDetailResponseDTO(c.getId(), c.getBudgetId(), c.getClaimDate(), c.getTotalAmount(),
-                c.getStatus(),
-                c.getDescription(), c.getSubmittedBy(), jakarta(c.getSubmittedAt()), c.getApprovedBy(),
+                c.getStatus(), c.getDescription(), c.getSubmittedBy(), jakarta(c.getSubmittedAt()), c.getApprovedBy(),
                 jakarta(c.getApprovedAt()), c.getRejectionReason(), c.getRejectionCount(), jakarta(c.getCreatedAt()),
                 jakarta(c.getUpdatedAt()), claimItems, logs);
-    }
-
-    private static ClaimItemResponseDTO toItemResponse(ClaimItem item) {
-        return new ClaimItemResponseDTO(item.getId(), item.getBudgetComponentId(), item.getDescription(),
-                item.getQuantity(),
-                item.getUnitPrice(), item.getAmount());
     }
 }

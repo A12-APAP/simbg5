@@ -13,12 +13,15 @@ import id.ac.ui.cs.apap.simbg5.config.JwtConfig;
 import id.ac.ui.cs.apap.simbg5.config.SecurityConfig;
 import id.ac.ui.cs.apap.simbg5.config.TimeConfig;
 import id.ac.ui.cs.apap.simbg5.config.WebConfig;
+import id.ac.ui.cs.apap.simbg5.repository.ClaimItemRepository;
 import id.ac.ui.cs.apap.simbg5.repository.BudgetRepository;
 import id.ac.ui.cs.apap.simbg5.repository.BudgetComponentRepository;
 import id.ac.ui.cs.apap.simbg5.repository.SequenceIdGenerator;
 import id.ac.ui.cs.apap.simbg5.security.BaseResponseWriter;
 import id.ac.ui.cs.apap.simbg5.security.SecurityProperties;
 import id.ac.ui.cs.apap.simbg5.service.BudgetComponentServiceImpl;
+import id.ac.ui.cs.apap.simbg5.service.BudgetService;
+import id.ac.ui.cs.apap.simbg5.security.scope.SchoolScope;
 import id.ac.ui.cs.apap.simbg5.support.JwtTestTokens;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +55,12 @@ class BudgetComponentApiTest {
     private MockMvc mvc;
 
     @MockitoBean
+    private BudgetService budgetService;
+
+    @MockitoBean
+    private ClaimItemRepository claimItems;
+
+    @MockitoBean
     private BudgetRepository budgets;
 
     @MockitoBean
@@ -63,15 +72,21 @@ class BudgetComponentApiTest {
     @MockitoBean
     private PlatformTransactionManager transactions;
 
+    @MockitoBean
+    private SchoolScope schoolScope;
+
     @Test
     void restrictsReadsAndWritesToConfirmedRoles() throws Exception {
         mvc.perform(get(PATH)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.status").value(401));
+        mvc.perform(get(PATH).header(AUTH, JwtTestTokens.bearer("AHLI_GIZI")))
+                .andExpect(status().isForbidden());
         mvc.perform(get(PATH).header(AUTH, HEAD)).andExpect(status().isForbidden());
+        mvc.perform(get(PATH + "/BGC0001").header(AUTH, HEAD)).andExpect(status().isForbidden());
         mvc.perform(post(PATH).header(AUTH, HEAD).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.status").value(403));
         mvc.perform(put(PATH + "/BGC0001").header(AUTH, HEAD).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isForbidden());
-        verifyNoInteractions(budgets, components, ids, transactions);
+        verifyNoInteractions(budgets, components, ids, transactions, schoolScope);
     }
 
     @Test
@@ -108,6 +123,6 @@ class BudgetComponentApiTest {
         mvc.perform(post(PATH).header(AUTH, ADMIN).contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("\"TOTAL\"", "0")))
                 .andExpect(status().isBadRequest());
-        verifyNoInteractions(budgets, components, ids, transactions);
+        verifyNoInteractions(budgets, components, ids, transactions, schoolScope);
     }
 }

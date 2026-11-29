@@ -6,11 +6,11 @@ import static org.mockito.Mockito.when;
 
 import id.ac.ui.cs.apap.simbg5.client.MaterialCatalog;
 import id.ac.ui.cs.apap.simbg5.client.Mbg2Client;
-import id.ac.ui.cs.apap.simbg5.dto.AddBudgetRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.BudgetResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.AddBudgetComponentRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.BudgetComponentResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.budget.AddBudgetRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.budget.BudgetResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.budgetcomponent.AddBudgetComponentRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.budgetcomponent.BudgetComponentResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.school.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.exception.BadRequestException;
 import id.ac.ui.cs.apap.simbg5.exception.NotFoundException;
 import id.ac.ui.cs.apap.simbg5.model.BudgetStatus;

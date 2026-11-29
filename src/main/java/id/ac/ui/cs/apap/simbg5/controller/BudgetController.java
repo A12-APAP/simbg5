@@ -1,7 +1,7 @@
 package id.ac.ui.cs.apap.simbg5.controller;
 
-import id.ac.ui.cs.apap.simbg5.dto.AddBudgetRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.BudgetResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.budget.AddBudgetRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.budget.BudgetResponseDTO;
 import id.ac.ui.cs.apap.simbg5.dto.BaseResponseDTO;
 import id.ac.ui.cs.apap.simbg5.service.BudgetService;
 import io.swagger.v3.oas.annotations.tags.Tag;

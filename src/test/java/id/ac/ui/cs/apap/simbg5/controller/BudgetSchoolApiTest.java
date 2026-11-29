@@ -9,20 +9,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import id.ac.ui.cs.apap.simbg5.client.Mbg2Client;
+import id.ac.ui.cs.apap.simbg5.client.Mbg3Client;
 import id.ac.ui.cs.apap.simbg5.config.CorsProperties;
 import id.ac.ui.cs.apap.simbg5.config.JwtConfig;
 import id.ac.ui.cs.apap.simbg5.config.SecurityConfig;
 import id.ac.ui.cs.apap.simbg5.config.TimeConfig;
 import id.ac.ui.cs.apap.simbg5.config.WebConfig;
-import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.school.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.exception.ServiceUnavailableException;
+import id.ac.ui.cs.apap.simbg5.repository.ledger.InvoicePaymentRepository;
 import id.ac.ui.cs.apap.simbg5.repository.BudgetRepository;
 import id.ac.ui.cs.apap.simbg5.repository.BudgetComponentRepository;
 import id.ac.ui.cs.apap.simbg5.repository.SequenceIdGenerator;
 import id.ac.ui.cs.apap.simbg5.security.BaseResponseWriter;
 import id.ac.ui.cs.apap.simbg5.security.SecurityProperties;
 import id.ac.ui.cs.apap.simbg5.service.BudgetServiceImpl;
-import id.ac.ui.cs.apap.simbg5.service.SchoolServiceImpl;
+import id.ac.ui.cs.apap.simbg5.security.scope.SchoolScope;
+import id.ac.ui.cs.apap.simbg5.query.school.SchoolServiceImpl;
 import id.ac.ui.cs.apap.simbg5.support.JwtTestTokens;
 import java.util.List;
 import java.util.Optional;
@@ -41,7 +44,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest({BudgetController.class, SchoolController.class})
 @Import({SecurityConfig.class, JwtConfig.class, WebConfig.class, BaseResponseWriter.class,
-        BudgetServiceImpl.class, SchoolServiceImpl.class, TimeConfig.class})
+        BudgetServiceImpl.class, SchoolServiceImpl.class, SchoolScope.class, TimeConfig.class})
 @EnableConfigurationProperties({SecurityProperties.class, CorsProperties.class})
 @ActiveProfiles("test")
 class BudgetSchoolApiTest {
@@ -59,7 +62,13 @@ class BudgetSchoolApiTest {
     private MockMvc mvc;
 
     @MockitoBean
+    private InvoicePaymentRepository payments;
+
+    @MockitoBean
     private Mbg2Client mbg2;
+
+    @MockitoBean
+    private Mbg3Client mbg3;
 
     @MockitoBean
     private BudgetRepository budgets;
@@ -71,16 +80,36 @@ class BudgetSchoolApiTest {
     private SequenceIdGenerator ids;
 
     @Test
-    void requiresJwtAndDeniesOtherRolesAndUnresolvedSchoolScope() throws Exception {
+    void requiresJwtAndRestrictsBudgetManagementToConfirmedRoles() throws Exception {
         mvc.perform(get(SCHOOL)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.status").value(401));
-        mvc.perform(get(BUDGET)).andExpect(status().isUnauthorized());
+        mvc.perform(get(SCHOOL + "/" + SEED.id()).header(AUTH, "Bearer invalid"))
+                .andExpect(status().isUnauthorized());
         mvc.perform(get(SCHOOL).header(AUTH, OTHER)).andExpect(status().isForbidden());
-        mvc.perform(get(SCHOOL).header(AUTH, HEAD)).andExpect(status().isForbidden());
-        mvc.perform(get(SCHOOL + "/SKL0001").header(AUTH, HEAD)).andExpect(status().isForbidden());
+        mvc.perform(get(SCHOOL + "/" + SEED.id()).header(AUTH, OTHER)).andExpect(status().isForbidden());
+        mvc.perform(get(BUDGET)).andExpect(status().isUnauthorized());
         mvc.perform(get(BUDGET).header(AUTH, HEAD)).andExpect(status().isForbidden());
-        mvc.perform(post(BUDGET).header(AUTH, OTHER).contentType(MediaType.APPLICATION_JSON).content(body("1")))
+        mvc.perform(get(BUDGET + "/ANG0001").header(AUTH, HEAD)).andExpect(status().isForbidden());
+        mvc.perform(post(BUDGET).header(AUTH, HEAD).contentType(MediaType.APPLICATION_JSON).content(body("1")))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.status").value(403));
-        verifyNoInteractions(mbg2, budgets, ids);
+        verifyNoInteractions(mbg2, mbg3, budgets, ids);
+    }
+
+    @Test
+    void servesMbg2SchoolsToKepalaWithoutCheckingKitchenAssignments() throws Exception {
+        var otherSchool = new SchoolResponseDTO("SKL0002", "SD Dua", "SD", "Jalan Raya");
+        when(mbg2.listSekolah()).thenReturn(List.of(SEED, otherSchool));
+        when(mbg2.findSekolah(otherSchool.id())).thenReturn(Optional.of(otherSchool));
+        var claims = JwtTestTokens.claims("KEPALA_SPPG");
+        claims.remove("dapurId");
+
+        mvc.perform(get(SCHOOL).header(AUTH, HEAD)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[1].id").value(otherSchool.id()));
+        mvc.perform(get(SCHOOL + "/" + otherSchool.id()).header(AUTH, JwtTestTokens.bearer(claims)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(otherSchool.id()));
+        mvc.perform(get(SCHOOL + "/SKL9999").header(AUTH, HEAD)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+        verifyNoInteractions(mbg3);
     }
 
     @Test

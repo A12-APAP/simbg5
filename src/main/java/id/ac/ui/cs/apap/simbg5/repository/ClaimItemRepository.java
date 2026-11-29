@@ -15,6 +15,8 @@ public interface ClaimItemRepository extends JpaRepository<ClaimItem, String> {
 
     Optional<ClaimItem> findByIdAndClaimId(String id, String claimId);
 
+    boolean existsByIdAndClaimId(String id, String claimId);
+
     @Query("""
             select coalesce(sum(case when c.status in :reserving then i.amount else 0L end), 0L) as amount,
                 coalesce(max(i.unitPrice), 0L) as maxUnitPrice

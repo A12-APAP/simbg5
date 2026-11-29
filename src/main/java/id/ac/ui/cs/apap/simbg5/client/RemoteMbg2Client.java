@@ -1,13 +1,14 @@
 package id.ac.ui.cs.apap.simbg5.client;
 
 import id.ac.ui.cs.apap.simbg5.dto.BaseResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.IncidentResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.incident.IncidentResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.school.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.exception.ServiceUnavailableException;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -25,10 +26,18 @@ public class RemoteMbg2Client implements Mbg2Client {
     private static final ParameterizedTypeReference<BaseResponseDTO<SchoolData>> DETAIL_TYPE =
             new ParameterizedTypeReference<>() { };
 
-    private final RemoteServiceCaller caller;
+    private static final String PENALTY_UNAVAILABLE = "Layanan denda insiden tidak tersedia";
 
-    public RemoteMbg2Client(RemoteServiceCaller caller) {
+    private final RemoteServiceCaller caller;
+    private final String penaltyListPath;
+    private final String penaltyDetailPath;
+
+    public RemoteMbg2Client(RemoteServiceCaller caller,
+            @Value("${simbg.mbg2.penalties.list-path:}") String penaltyListPath,
+            @Value("${simbg.mbg2.penalties.detail-path:}") String penaltyDetailPath) {
         this.caller = caller;
+        this.penaltyListPath = penaltyListPath;
+        this.penaltyDetailPath = penaltyDetailPath;
     }
 
     @Override
@@ -92,6 +101,41 @@ public class RemoteMbg2Client implements Mbg2Client {
             return Optional.empty();
         } catch (RestClientException ex) {
             throw new ServiceUnavailableException(INCIDENT_UNAVAILABLE, ex);
+        }
+    }
+
+    @Override
+    public List<ProposedPenaltyData> listPenalties() {
+        if (!penaltyListPath.matches("/api/internal/[a-zA-Z0-9/_-]+")) {
+            throw new ServiceUnavailableException(PENALTY_UNAVAILABLE);
+        }
+        ParameterizedTypeReference<BaseResponseDTO<List<ProposedPenaltyData>>> type =
+                new ParameterizedTypeReference<>() { };
+        try {
+            var response = caller.call("mbg2", PENALTY_UNAVAILABLE,
+                    client -> client.get().uri(penaltyListPath).retrieve().body(type));
+            return requireData(response, PENALTY_UNAVAILABLE);
+        } catch (RestClientException ex) {
+            throw new ServiceUnavailableException(PENALTY_UNAVAILABLE, ex);
+        }
+    }
+
+    @Override
+    public Optional<ProposedPenaltyData> findPenalty(String id) {
+        if (!penaltyDetailPath.endsWith("/{id}") || !penaltyDetailPath.replace("/{id}", "")
+                .matches("/api/internal/[a-zA-Z0-9/_-]+")) {
+            throw new ServiceUnavailableException(PENALTY_UNAVAILABLE);
+        }
+        ParameterizedTypeReference<BaseResponseDTO<ProposedPenaltyData>> type =
+                new ParameterizedTypeReference<>() { };
+        try {
+            var response = caller.call("mbg2", PENALTY_UNAVAILABLE,
+                    client -> client.get().uri(penaltyDetailPath, id).retrieve().body(type));
+            return Optional.of(requireData(response, PENALTY_UNAVAILABLE));
+        } catch (HttpClientErrorException.NotFound ex) {
+            return Optional.empty();
+        } catch (RestClientException ex) {
+            throw new ServiceUnavailableException(PENALTY_UNAVAILABLE, ex);
         }
     }
 

@@ -8,13 +8,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import id.ac.ui.cs.apap.simbg5.client.MaterialCatalog;
 import id.ac.ui.cs.apap.simbg5.client.Mbg2Client;
-import id.ac.ui.cs.apap.simbg5.dto.AddBudgetRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.AddBudgetComponentRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimItemRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.AddClaimRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ChangeClaimStatusRequestDTO;
-import id.ac.ui.cs.apap.simbg5.dto.ClaimDtos.ClaimItemResponseDTO;
-import id.ac.ui.cs.apap.simbg5.dto.SchoolResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.budget.AddBudgetRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.budgetcomponent.AddBudgetComponentRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claimitem.AddClaimItemRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claim.AddClaimRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.request.claim.ChangeClaimStatusRequestDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.claimitem.ClaimItemResponseDTO;
+import id.ac.ui.cs.apap.simbg5.dto.response.school.SchoolResponseDTO;
 import id.ac.ui.cs.apap.simbg5.model.BudgetStatus;
 import id.ac.ui.cs.apap.simbg5.model.ClaimStatus;
 import id.ac.ui.cs.apap.simbg5.model.RateBasis;
@@ -22,6 +22,7 @@ import id.ac.ui.cs.apap.simbg5.security.CurrentUser;
 import id.ac.ui.cs.apap.simbg5.security.Role;
 import id.ac.ui.cs.apap.simbg5.service.BudgetService;
 import id.ac.ui.cs.apap.simbg5.service.BudgetComponentService;
+import id.ac.ui.cs.apap.simbg5.service.ClaimItemService;
 import id.ac.ui.cs.apap.simbg5.service.ClaimService;
 import id.ac.ui.cs.apap.simbg5.support.JwtTestTokens;
 import java.math.BigDecimal;
@@ -58,6 +59,9 @@ class ClaimItemDeletionIT {
     private BudgetComponentService components;
     @Autowired
     private ClaimService claims;
+
+    @Autowired
+    private ClaimItemService claimItems;
     @MockitoBean
     private Mbg2Client mbg2;
     @MockitoBean
@@ -124,7 +128,7 @@ class ClaimItemDeletionIT {
     }
 
     private ClaimItemResponseDTO addItem(String claimId, int amount) {
-        return claims.addItem(ADMIN, claimId, new AddClaimItemRequestDTO(componentId, "Test item",
+        return claimItems.addItem(ADMIN, claimId, new AddClaimItemRequestDTO(componentId, "Test item",
                 BigDecimal.valueOf(amount), BigDecimal.ONE));
     }
 
