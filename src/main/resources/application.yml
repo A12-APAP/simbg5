@@ -45,6 +45,13 @@ management:
         enabled: true
 
 simbg:
+  mbg2:
+    penalties:
+      list-path: ${MBG2_PENALTY_LIST_PATH:}
+      detail-path: ${MBG2_PENALTY_DETAIL_PATH:}
+  bukti-pengeluaran:
+    max-bytes: ${BUKTI_PENGELUARAN_MAX_BYTES:0}
+    allowed-types: ${BUKTI_PENGELUARAN_ALLOWED_TYPES:}
   security:
     jwt-secret: ${JWT_SECRET}
     api-key: ${API_KEY}
@@ -64,6 +71,7 @@ simbg:
       wait-duration-in-open-state: 10s
     services:
       profile: ${PROFILE_BASE_URL:http://localhost:8080}
+      mbg1: ${MBG1_BASE_URL:http://localhost:8081}
       mbg2: ${MBG2_BASE_URL:http://localhost:8082}
       mbg3: ${MBG3_BASE_URL:http://localhost:8083}
       mbg4: ${MBG4_BASE_URL:http://localhost:8084}

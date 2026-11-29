@@ -52,7 +52,10 @@ integration:
   services:
     - name: docker:27-dind
       alias: docker
-      command: ["--tls=false"]
+      # An explicit private socket avoids a bind collision with the runner's default socket path.
+      command: ["dockerd", "--host=unix:///run/gitlab-dind.sock", "--host=tcp://0.0.0.0:2375", "--tls=false"]
+      variables:
+        HEALTHCHECK_TCP_PORT: "2375"
   variables:
     DOCKER_HOST: "tcp://docker:2375"
     DOCKER_TLS_CERTDIR: ""
