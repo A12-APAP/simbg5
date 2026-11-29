@@ -26,6 +26,18 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void preservesPayloadsOnStructuredDomainErrors() {
+        var handler = new GlobalExceptionHandler(null);
+        var data = java.util.Map.of("resourceId", "CLM1");
+        for (var error : java.util.List.of(new BadRequestException("invalid", data),
+                new ForbiddenException("restricted", data), new NotFoundException("missing", data))) {
+            var response = handler.handleApi(error);
+            org.assertj.core.api.Assertions.assertThat(response.getStatusCode()).isEqualTo(error.getStatus());
+            org.assertj.core.api.Assertions.assertThat(response.getBody().data()).isEqualTo(data);
+        }
+    }
+
+    @Test
     void mapsApiExceptionWithData() throws Exception {
         mockMvc.perform(authenticated(get("/api/test/conflict")))
                 .andExpect(status().isConflict())

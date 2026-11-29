@@ -1,4 +1,4 @@
 /**
- * Spring Data JPA repositories. Only this service's own tables; never another service's database.
+ * Queries and persistence for SIMBG5 tables. JDBC invoice numbering lives in the numbering subpackage.
  */
 package id.ac.ui.cs.apap.simbg5.repository;
