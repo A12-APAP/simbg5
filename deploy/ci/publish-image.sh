@@ -2,9 +2,10 @@
 set -eu
 
 image="dracoengine/simbg5:$CI_COMMIT_SHA"
-username=${DOCKERHUB_USERNAME:-${DOCKER_HUB_USERNAME:-dracoengine}}
-token=${DOCKERHUB_TOKEN:-${DOCKER_HUB_TOKEN:-${DOCKERHUB_PASSWORD:-${DOCKER_HUB_PASSWORD:-}}}}
-: "${token:?Configure the protected Docker Hub token or password variable}"
+username=${DOCKERHUB_USERNAME:-${DOCKER_HUB_USERNAME:-${DOCKER_USERNAME:-dracoengine}}}
+token=${DOCKERHUB_TOKEN:-${DOCKER_HUB_TOKEN:-${DOCKERHUB_PASSWORD:-${DOCKER_HUB_PASSWORD:-${DOCKER_PASSWORD:-}}}}}
+: "${token:?Configure DOCKER_PASSWORD or a supported Docker Hub token variable}"
+docker version --format 'Docker daemon {{.Server.Version}}'
 printf '%s' "$token" | docker login --username "$username" --password-stdin
 trap 'docker logout >/dev/null 2>&1 || true' EXIT
 
