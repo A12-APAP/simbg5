@@ -29,6 +29,7 @@ import id.ac.ui.cs.apap.simbg5.query.school.SchoolServiceImpl;
 import id.ac.ui.cs.apap.simbg5.support.JwtTestTokens;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -95,21 +96,32 @@ class BudgetSchoolApiTest {
     }
 
     @Test
-    void servesMbg2SchoolsToKepalaWithoutCheckingKitchenAssignments() throws Exception {
+    void restrictsSchoolReadsToTheHeadKitchenAssignments() throws Exception {
         var otherSchool = new SchoolResponseDTO("SKL0002", "SD Dua", "SD", "Jalan Raya");
+        when(mbg3.listSchoolIds(JwtTestTokens.DAPUR_ID)).thenReturn(Set.of(SEED.id(), "SKL9999"));
         when(mbg2.listSekolah()).thenReturn(List.of(SEED, otherSchool));
-        when(mbg2.findSekolah(otherSchool.id())).thenReturn(Optional.of(otherSchool));
-        var claims = JwtTestTokens.claims("KEPALA_SPPG");
-        claims.remove("dapurId");
+        when(mbg2.findSekolah(SEED.id())).thenReturn(Optional.of(SEED));
 
         mvc.perform(get(SCHOOL).header(AUTH, HEAD)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(2))
-                .andExpect(jsonPath("$.data[1].id").value(otherSchool.id()));
-        mvc.perform(get(SCHOOL + "/" + otherSchool.id()).header(AUTH, JwtTestTokens.bearer(claims)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(otherSchool.id()));
-        mvc.perform(get(SCHOOL + "/SKL9999").header(AUTH, HEAD)).andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404));
-        verifyNoInteractions(mbg3);
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(SEED.id()));
+        mvc.perform(get(SCHOOL + "/" + SEED.id()).header(AUTH, HEAD))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(SEED.id()));
+        mvc.perform(get(SCHOOL + "/" + otherSchool.id()).header(AUTH, HEAD)).andExpect(status().isForbidden());
+        mvc.perform(get(SCHOOL + "/SKL9999").header(AUTH, HEAD)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void neverFallsBackToGlobalSchoolAccessWhenTheKitchenScopeIsUnknown() throws Exception {
+        var noKitchen = JwtTestTokens.claims("KEPALA_SPPG");
+        noKitchen.remove("dapurId");
+        mvc.perform(get(SCHOOL).header(AUTH, JwtTestTokens.bearer(noKitchen))).andExpect(status().isForbidden());
+        when(mbg3.listSchoolIds(JwtTestTokens.DAPUR_ID)).thenReturn(Set.of())
+                .thenThrow(new ServiceUnavailableException("Timeout"));
+        mvc.perform(get(SCHOOL).header(AUTH, HEAD)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(get(SCHOOL + "/" + SEED.id()).header(AUTH, HEAD)).andExpect(status().isServiceUnavailable());
+        verifyNoInteractions(mbg2);
     }
 
     @Test

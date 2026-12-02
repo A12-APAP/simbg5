@@ -71,7 +71,7 @@ public class PaymentInvoiceServiceImpl implements PaymentInvoiceService {
     @Override
     public InvoiceDashboardTotals getDashboardTotals(CurrentUser user) {
         var invoices = user.hasRole(Role.KEPALA_SPPG)
-                ? invoiceRepository.findByClaim_SubmittedByOrderByCreatedAtDescInvoiceNumberDesc(user.id())
+                ? invoiceRepository.findAllByActualSubmitter(user.id())
                 : invoiceRepository.findAll();
         BigInteger total = BigInteger.ZERO;
         for (PaymentInvoice invoice : invoices) {
@@ -85,7 +85,7 @@ public class PaymentInvoiceServiceImpl implements PaymentInvoiceService {
     public List<InvoiceResponseDTO> getAllInvoices(CurrentUser user) {
         List<PaymentInvoice> invoices;
         if (user.hasRole(Role.KEPALA_SPPG)) {
-            invoices = invoiceRepository.findByClaim_SubmittedByOrderByCreatedAtDescInvoiceNumberDesc(user.id());
+            invoices = invoiceRepository.findAllByActualSubmitter(user.id());
         } else {
             invoices = invoiceRepository.findAllByOrderByCreatedAtDescInvoiceNumberDesc();
         }
@@ -111,10 +111,11 @@ public class PaymentInvoiceServiceImpl implements PaymentInvoiceService {
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public InvoiceDetailResponseDTO getInvoiceByNumber(CurrentUser user, String invoiceNumber) {
-        PaymentInvoice invoice = invoiceRepository.findById(invoiceNumber)
-                .filter(row -> !user.hasRole(Role.KEPALA_SPPG) || user.id().equals(row.getClaim().getSubmittedBy()))
-                .orElseThrow(PaymentInvoiceServiceImpl::invoiceNotFound);
-        return toResponse(user, invoice, paymentRepository.findByInvoiceNumberOrderByRecordedAtAscIdAsc(invoiceNumber));
+        var matchingInvoice = user.hasRole(Role.KEPALA_SPPG)
+                ? invoiceRepository.findByNumberAndActualSubmitter(invoiceNumber, user.id())
+                : invoiceRepository.findById(invoiceNumber);
+        PaymentInvoice invoice = matchingInvoice.orElseThrow(PaymentInvoiceServiceImpl::invoiceNotFound);
+        return toResponse(invoice, paymentRepository.findByInvoiceNumberOrderByRecordedAtAscIdAsc(invoiceNumber));
     }
 
     @Override
@@ -145,7 +146,7 @@ public class PaymentInvoiceServiceImpl implements PaymentInvoiceService {
         PaymentInvoice invoice = new PaymentInvoice(invoiceNumbers.nextInvoiceNumber(year), claim,
                 request.invoiceDate(), request.dueDate(), now());
         PaymentInvoice savedInvoice = invoiceRepository.saveAndFlush(invoice);
-        return toResponse(user, savedInvoice, List.of());
+        return toResponse(savedInvoice, List.of());
     }
 
     @Override
@@ -168,7 +169,7 @@ public class PaymentInvoiceServiceImpl implements PaymentInvoiceService {
         String id = ids.next("IPY", "invoice_payment_id_seq");
         paymentRepository.save(new InvoicePayment(id, invoiceNumber, amount, request.paymentDate(),
                 reference, user.id(), now()));
-        return toResponse(user, invoice, paymentRepository.findByInvoiceNumberOrderByRecordedAtAscIdAsc(invoiceNumber));
+        return toResponse(invoice, paymentRepository.findByInvoiceNumberOrderByRecordedAtAscIdAsc(invoiceNumber));
     }
 
     @Override
@@ -182,7 +183,7 @@ public class PaymentInvoiceServiceImpl implements PaymentInvoiceService {
             throw new ConflictException("Invoice yang sudah memiliki pembayaran tidak dapat dibatalkan");
         }
         invoice.cancel(user.id(), request.reason().strip(), now());
-        return toResponse(user, invoice, payments);
+        return toResponse(invoice, payments);
     }
 
     @Override
@@ -237,9 +238,8 @@ public class PaymentInvoiceServiceImpl implements PaymentInvoiceService {
         return payments.stream().mapToLong(InvoicePayment::amount).reduce(0L, Math::addExact);
     }
 
-    private InvoiceDetailResponseDTO toResponse(CurrentUser user, PaymentInvoice invoice,
-                                                List<InvoicePayment> payments) {
-        var claim = claimService.getClaimForInvoice(user, invoice.getClaim().getId());
+    private InvoiceDetailResponseDTO toResponse(PaymentInvoice invoice, List<InvoicePayment> payments) {
+        var claim = claimService.getClaimForInvoice(invoice.getClaim());
         long paidAmount = getPaidAmount(payments);
         var paymentHistory = payments.stream().map(payment -> new InvoicePaymentResponseDTO(payment.id(),
                 payment.amount(), payment.paymentDate(), payment.transactionReference(),
