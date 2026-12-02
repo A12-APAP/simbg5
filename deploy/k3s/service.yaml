@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: simbg5
+spec:
+  selector:
+    app: simbg5
+  ports:
+    - name: http
+      port: 8085
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: existing-postgres
+spec:
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
