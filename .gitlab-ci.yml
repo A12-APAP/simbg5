@@ -1,8 +1,9 @@
-# simbg5 pipeline: runs on every branch push and on merge requests (no duplicate pipelines).
+# Release branches keep their push pipeline even when they also have an open merge request.
 
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: '$CI_PIPELINE_SOURCE == "push" && ($CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH)'
     - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
       when: never
     - if: $CI_COMMIT_BRANCH
@@ -92,7 +93,8 @@ publish-image:
       artifacts: true
   rules:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "feat/simbg5-k3s-deployment" && ($DOCKERHUB_TOKEN || $DOCKER_HUB_TOKEN || $DOCKERHUB_PASSWORD || $DOCKER_HUB_PASSWORD)'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "fix/simbg5-dev-k3s-release" && ($DOCKERHUB_TOKEN || $DOCKER_HUB_TOKEN || $DOCKERHUB_PASSWORD || $DOCKER_HUB_PASSWORD)'
   script:
     - sh deploy/ci/publish-image.sh
   artifacts:
@@ -100,7 +102,7 @@ publish-image:
     reports:
       dotenv: release.env
 
-deploy-k3s:
+.k3s-deploy:
   stage: deploy
   image: alpine:3.22
   cache: []
@@ -109,12 +111,26 @@ deploy-k3s:
   needs:
     - job: publish-image
       artifacts: true
+  resource_group: simbg5-k3s
+
+deploy-k3s-staging:
+  extends: .k3s-deploy
+  environment:
+    name: staging
+  rules:
+    - if: '$SIMBG5_STAGING_ENABLED == "false"'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"'
+  script:
+    - sh deploy/ci/deploy-image.sh staging
+
+deploy-k3s:
+  extends: .k3s-deploy
   environment:
     name: production
     url: https://34.235.213.75
-  resource_group: production
   rules:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
       when: manual
   script:
-    - sh deploy/ci/deploy-image.sh
+    - sh deploy/ci/deploy-image.sh production

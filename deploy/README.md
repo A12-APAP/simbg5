@@ -5,9 +5,10 @@ The Compose PostgreSQL service and named volume remain the database of record. K
 ## Pipeline and credentials
 
 - `verify`, `integration`, and `package` are required before publishing. The image uses the tested JAR and is pushed to `dracoengine/simbg5` with the full commit as a tag. The publish artifact also records the image digest and the checksum of the Flyway inputs.
-- The protected default branch permits a manual production deployment job. The feature branch can publish its own SHA tag when the already configured Docker Hub credentials are available to its pipeline. Keep deployment secrets protected.
-- The production job consumes `SSH_PRIVATE_KEY` and `SSH_KNOWN_HOSTS` as protected GitLab file variables. Use a dedicated SSH key authorized for the release command and a pinned host key. Keep registry pull credentials in a restricted Kubernetes Secret if the image is private.
-- Install `k3s/release.sh` as `/usr/local/sbin/simbg5-k3s-release` and `k3s/smoke.sh` as `/usr/local/sbin/simbg5-k3s-smoke`, root-owned and executable. The CI account should only receive permission to execute the release command. The host must have completed the first cutover before a CI release can run.
+- A push to `dev` publishes its SHA image and deploys it to the initial K3s staging namespace. The protected default branch permits a manual production deployment job. The release validation branch can publish its own SHA tag when its configured Docker Hub credentials are available. Keep credentials protected and verify that GitLab exposes those variables to `dev` and its `staging` environment.
+- The deployment jobs consume `SSH_PRIVATE_KEY` and `SSH_KNOWN_HOSTS` as protected GitLab file variables. Use a dedicated SSH key authorized for the appropriate release command and pin the host key. Keep registry pull credentials in a restricted Kubernetes Secret if the image is private.
+- Install the `k3s/` files under `/usr/local/lib/simbg5-k3s` with root ownership. Install `stage-release.sh`, `release.sh`, and `smoke.sh` as root-owned executables under `/usr/local/sbin` named `simbg5-k3s-stage-release`, `simbg5-k3s-release`, and `simbg5-k3s-smoke`. Grant the CI account only the release command it needs. The first cutover enables production releases on the host.
+- Staging verifies loopback HTTPS and restores the previous staging image after a failed rollout or smoke. The host rejects staging once production owns the namespace. Set the GitLab variable `SIMBG5_STAGING_ENABLED=false` after the first cutover while this namespace is assigned to production.
 
 ## First cutover
 
