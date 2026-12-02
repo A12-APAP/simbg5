@@ -82,8 +82,8 @@ public class ClaimServiceImpl implements ClaimService {
         return toResponse(findClaim(user, id));
     }
     @Override
-    public ClaimDetailResponseDTO getClaimForInvoice(CurrentUser user, String id) {
-        return toResponse(findOwnedClaim(user, id));
+    public ClaimDetailResponseDTO getClaimForInvoice(Claim claim) {
+        return toResponse(claim);
     }
 
     @Transactional(readOnly = true)

@@ -26,7 +26,7 @@ public interface ClaimService {
 
     ClaimDetailResponseDTO getClaimById(CurrentUser user, String id);
 
-    ClaimDetailResponseDTO getClaimForInvoice(CurrentUser user, String id);
+    ClaimDetailResponseDTO getClaimForInvoice(Claim claim);
 
     InternalClaimResponseDTO getInternalClaimById(String id);
 
