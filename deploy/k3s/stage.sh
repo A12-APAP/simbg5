@@ -12,4 +12,8 @@ python3 "$scripts/runtime.py"
 "${kube[@]}" scale deployment/simbg5 --replicas=1
 "${kube[@]}" rollout status deployment/simbg5 --timeout=240s
 ingress=$(k3s kubectl -n kube-system get svc traefik -o jsonpath='{.spec.clusterIP}')
-bash "$scripts/smoke.sh" "http://$ingress"
+for attempt in $(seq 1 12); do
+    if bash "$scripts/smoke.sh" "http://$ingress"; then exit 0; fi
+    sleep 3
+done
+exit 1
