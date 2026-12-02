@@ -7,6 +7,12 @@ if [[ $# -eq 2 ]]; then options+=(--resolve "$2"); fi
 
 health=$(curl "${options[@]}" --fail "$base/actuator/health")
 printf '%s' "$health" | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin).get("status") != "UP")'
-[[ $(curl "${options[@]}" -o /dev/null -w '%{http_code}' "$base/api/sekolah") == 401 ]]
+for path in /api/sekolah /api/anggaran /api/claim /api/invoice /api/home /api/denda/insiden; do
+    status=$(curl "${options[@]}" -o /dev/null -w '%{http_code}' "$base$path")
+    if [[ $status != 401 ]]; then
+        printf 'Expected 401 for %s, got %s\n' "$path" "$status" >&2
+        exit 1
+    fi
+done
 [[ $(curl "${options[@]}" -o /dev/null -w '%{http_code}' "$base/api/internal/anggaran") == 404 ]]
 printf 'Health UP, public API requires JWT, internal path isolated at %s\n' "$base"

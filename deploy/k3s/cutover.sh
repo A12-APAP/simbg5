@@ -57,23 +57,32 @@ public_smoke() {
     return 1
 }
 
+quiesce_backend() {
+    "${kube[@]}" scale "$deployment" --replicas=0 || return 1
+    local pending
+    for attempt in $(seq 1 60); do
+        pending=$("${kube[@]}" get pods -l app=simbg5 -o name) || return 1
+        [[ -z $pending ]] && return 0
+        sleep 2
+    done
+    return 1
+}
+
 rollback() {
-    trap - ERR
+    trap - ERR HUP INT TERM
     set +e
     echo 'Cutover verification failed. Restoring Compose backend and Nginx.' >&2
     cp -p "$backup" "$site"
     nginx -t && systemctl reload nginx
-    "${kube[@]}" scale "$deployment" --replicas=0
-    "${kube[@]}" wait --for=delete pod -l app=simbg5 --timeout=120s || exit 1
+    quiesce_backend || exit 1
     "${composition[@]}" start simbg5
     public_smoke
     exit 1
 }
-trap rollback ERR
+trap rollback ERR HUP INT TERM
 
 # Stop both app instances before enabling Flyway. PostgreSQL stays running.
-"${kube[@]}" scale "$deployment" --replicas=0
-"${kube[@]}" wait --for=delete pod -l app=simbg5 --timeout=120s
+quiesce_backend
 "${composition[@]}" stop simbg5
 "${kube[@]}" set env "$deployment" SPRING_FLYWAY_ENABLED=true
 "${kube[@]}" scale "$deployment" --replicas=1
@@ -87,5 +96,5 @@ public_smoke
 [[ $pg_started == "$(docker inspect --format '{{.State.StartedAt}}' "$pg_id")" ]]
 printf '%s\n' "${migrations%% *}" > "$state/approved-migrations.sha256"
 touch "$state/production-enabled"
-trap - ERR
+trap - ERR HUP INT TERM
 printf 'Cutover complete. Original Nginx config: %s\n' "$backup"
