@@ -2,66 +2,74 @@ package id.ac.ui.cs.apap.simbg5.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.headerDoesNotExist;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import com.sun.net.httpserver.HttpServer;
 import id.ac.ui.cs.apap.simbg5.observability.RequestIds;
 import id.ac.ui.cs.apap.simbg5.security.ApiKeyAuthenticationFilter;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.ResourceAccessException;
 
 class InternalApiClientFactoryTest {
 
-    private final Map<String, String> received = new ConcurrentHashMap<>();
-    private HttpServer server;
+    private static final String BASE_URL = "http://peer.invalid";
 
     @AfterEach
     void tearDown() {
         MDC.clear();
-        if (server != null) {
-            server.stop(0);
-        }
     }
 
-    private InternalApiClientFactory factory() throws Exception {
-        server = ClientTestSupport.server(200, exchange -> exchange.getRequestHeaders()
-                .forEach((name, values) -> received.put(name.toLowerCase(), values.getFirst())));
-        return new InternalApiClientFactory(ClientTestSupport.properties(ClientTestSupport.url(server)),
-                ClientTestSupport.SECURITY);
+    private InternalApiClientFactory factory() {
+        return new InternalApiClientFactory(ClientTestSupport.properties(BASE_URL), ClientTestSupport.SECURITY);
     }
 
     @Test
-    void rejectsUnknownService() throws Exception {
+    void rejectsUnknownService() {
         assertThatThrownBy(() -> factory().forService("missing")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
-    void reusesOneClientPerService() throws Exception {
+    void reusesOneClientPerService() {
         InternalApiClientFactory factory = factory();
 
         assertThat(factory.forService("peer")).isSameAs(factory.forService("peer"));
     }
 
     @Test
-    void sendsApiKeyAndForwardsRequestId() throws Exception {
-        InternalApiClientFactory factory = factory();
+    void sendsApiKeyAndForwardsRequestId() {
+        var builder = factory().forService("peer").mutate();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(BASE_URL + "/api/internal/ping"))
+                .andExpect(header(ApiKeyAuthenticationFilter.HEADER, "shared-key"))
+                .andExpect(header(RequestIds.HEADER, "req-123"))
+                .andRespond(withSuccess("pong", MediaType.TEXT_PLAIN));
         MDC.put(RequestIds.MDC_KEY, "req-123");
 
-        String body = factory.forService("peer").get().uri("/api/internal/ping").retrieve().body(String.class);
+        String body = builder.build().get().uri("/api/internal/ping").retrieve().body(String.class);
 
         assertThat(body).isEqualTo("pong");
-        assertThat(received).containsEntry(ApiKeyAuthenticationFilter.HEADER.toLowerCase(), "shared-key")
-                .containsEntry(RequestIds.HEADER.toLowerCase(), "req-123");
+        server.verify();
     }
 
     @Test
-    void omitsRequestIdOutsideARequest() throws Exception {
-        factory().forService("peer").get().uri("/x").retrieve().toBodilessEntity();
+    void omitsRequestIdOutsideARequest() {
+        MDC.remove(RequestIds.MDC_KEY);
+        var builder = factory().forService("peer").mutate();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(BASE_URL + "/x"))
+                .andExpect(header(ApiKeyAuthenticationFilter.HEADER, "shared-key"))
+                .andExpect(headerDoesNotExist(RequestIds.HEADER))
+                .andRespond(withSuccess());
 
-        assertThat(received).doesNotContainKey(RequestIds.HEADER.toLowerCase());
+        builder.build().get().uri("/x").retrieve().toBodilessEntity();
+
+        server.verify();
     }
 
     @Test
