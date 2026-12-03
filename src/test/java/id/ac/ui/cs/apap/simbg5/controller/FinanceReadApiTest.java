@@ -1,6 +1,8 @@
 package id.ac.ui.cs.apap.simbg5.controller;
 
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -21,11 +23,13 @@ import id.ac.ui.cs.apap.simbg5.exception.ServiceUnavailableException;
 import id.ac.ui.cs.apap.simbg5.model.Budget;
 import id.ac.ui.cs.apap.simbg5.model.BudgetStatus;
 import id.ac.ui.cs.apap.simbg5.model.Claim;
+import id.ac.ui.cs.apap.simbg5.model.DendaInsiden;
 import id.ac.ui.cs.apap.simbg5.query.incident.DendaInsidenServiceImpl;
 import id.ac.ui.cs.apap.simbg5.repository.ledger.InvoicePaymentRepository;
 import id.ac.ui.cs.apap.simbg5.repository.BudgetComponentRepository;
 import id.ac.ui.cs.apap.simbg5.repository.BudgetRepository;
 import id.ac.ui.cs.apap.simbg5.repository.ClaimRepository;
+import id.ac.ui.cs.apap.simbg5.repository.DendaInsidenRepository;
 import id.ac.ui.cs.apap.simbg5.repository.ledger.ClaimStatusLogRepository;
 import id.ac.ui.cs.apap.simbg5.repository.SequenceIdGenerator;
 import id.ac.ui.cs.apap.simbg5.security.BaseResponseWriter;
@@ -38,6 +42,7 @@ import id.ac.ui.cs.apap.simbg5.security.scope.SchoolScope;
 import id.ac.ui.cs.apap.simbg5.support.JwtTestTokens;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -57,7 +62,8 @@ import org.springframework.transaction.PlatformTransactionManager;
         DendaInsidenController.class})
 @Import({SecurityConfig.class, JwtConfig.class, WebConfig.class, BaseResponseWriter.class, TimeConfig.class,
         BudgetServiceImpl.class, BudgetComponentServiceImpl.class, ClaimServiceImpl.class,
-        SchoolScope.class, DendaInsidenServiceImpl.class})
+        SchoolScope.class, DendaInsidenServiceImpl.class,
+        id.ac.ui.cs.apap.simbg5.service.DendaInsidenServiceImpl.class})
 @EnableConfigurationProperties({SecurityProperties.class, CorsProperties.class})
 @ActiveProfiles("test")
 class FinanceReadApiTest {
@@ -93,6 +99,8 @@ class FinanceReadApiTest {
     @MockitoBean
     private ClaimItemRepository claimItems;
     @MockitoBean
+    private DendaInsidenRepository dendaInsidenRepository;
+    @MockitoBean
     private ClaimStatusLogRepository history;
     @MockitoBean
     private SequenceIdGenerator ids;
@@ -112,6 +120,55 @@ class FinanceReadApiTest {
                 .andExpect(jsonPath("$.data.sekolahId").value(SCHOOL));
         mvc.perform(get(path + "/missing").header(AUTH, ADMIN)).andExpect(status().isNotFound());
         mvc.perform(get(path).header(AUTH, HEAD)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void readsLocallyOwnedPenaltiesAndRestrictsOperatorsToTheirSchools() throws Exception {
+        var ownIncident = new IncidentResponseDTO("INS1", SCHOOL, "SD Satu", DATE,
+                "ALERGI", "RINGAN", "Laporan", "SELESAI");
+        var otherIncident = new IncidentResponseDTO("INS2", "SKL2", "SD Dua", DATE,
+                "KECELAKAAN", "RINGAN", "Laporan lain", "SELESAI");
+        var ownPenalty = penalty("DND1", ownIncident);
+        var otherPenalty = penalty("DND2", otherIncident);
+        var newest = Sort.by(Sort.Direction.DESC, "ditetapkanAt", "id");
+        when(dendaInsidenRepository.findAll(newest)).thenReturn(List.of(ownPenalty, otherPenalty));
+        when(dendaInsidenRepository.findAllBySekolahIdIn(Set.of(SCHOOL), newest)).thenReturn(List.of(ownPenalty));
+        when(dendaInsidenRepository.findById(ownPenalty.getId())).thenReturn(Optional.of(ownPenalty));
+        when(dendaInsidenRepository.findById(otherPenalty.getId())).thenReturn(Optional.of(otherPenalty));
+        when(mbg2.listSchoolsForOperator(JwtTestTokens.USER_ID))
+                .thenReturn(List.of(new SchoolResponseDTO(SCHOOL, "SD Satu", "SD", "Jalan A")));
+        when(mbg2.listIncidents()).thenReturn(List.of(ownIncident, otherIncident));
+        when(mbg2.findIncident(ownIncident.id())).thenReturn(Optional.of(ownIncident));
+
+        mvc.perform(get("/api/denda").header(AUTH, ADMIN)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].laporanInsiden.namaSekolah").value("SD Satu"));
+        mvc.perform(get("/api/denda").header(AUTH, COORDINATOR)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
+        mvc.perform(get("/api/denda").header(AUTH, JwtTestTokens.bearer("OPERATOR_SEKOLAH")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].sekolahId").value(SCHOOL));
+        mvc.perform(get("/api/denda/DND1").header(AUTH, ADMIN)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.laporanInsidenId").value(ownIncident.id()))
+                .andExpect(jsonPath("$.data.nominal").value(250000));
+        mvc.perform(get("/api/denda/DND1").header(AUTH, JwtTestTokens.bearer("OPERATOR_SEKOLAH")))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/denda/DND2").header(AUTH, JwtTestTokens.bearer("OPERATOR_SEKOLAH")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/denda").header(AUTH, HEAD)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/denda")).andExpect(status().isUnauthorized());
+        verify(mbg2, never()).findIncident(otherIncident.id());
+    }
+
+    @Test
+    void returnsNotFoundForMissingPenaltyAndUnavailableForMissingSchoolScope() throws Exception {
+        mvc.perform(get("/api/denda/missing").header(AUTH, ADMIN)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+
+        when(mbg2.listSchoolsForOperator(JwtTestTokens.USER_ID))
+                .thenThrow(new ServiceUnavailableException("Layanan sekolah tidak tersedia"));
+        mvc.perform(get("/api/denda").header(AUTH, JwtTestTokens.bearer("OPERATOR_SEKOLAH")))
+                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.status").value(503));
     }
 
     @Test
@@ -184,5 +241,10 @@ class FinanceReadApiTest {
 
     private static Claim claim() {
         return new Claim(CLAIM, BUDGET, DATE, null, JwtTestTokens.USER_ID, NOW);
+    }
+
+    private static DendaInsiden penalty(String id, IncidentResponseDTO incident) {
+        return new DendaInsiden(id, incident.id(), incident.sekolahId(), "Jenis fixture", BigDecimal.valueOf(250000),
+                "status-fixture", "Alasan fixture", NOW, JwtTestTokens.USER_ID);
     }
 }

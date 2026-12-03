@@ -1,8 +1,10 @@
-# simbg5 pipeline: runs on every branch push and on merge requests (no duplicate pipelines).
+# Release branches keep their push pipeline even when they also have an open merge request.
 
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: '$CI_PIPELINE_SOURCE == "push" && ($CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH)'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "fix/simbg5-dockerhub-publish"'
     - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
       when: never
     - if: $CI_COMMIT_BRANCH
@@ -12,6 +14,8 @@ stages:
   - verify
   - integration
   - package
+  - publish
+  - deploy
 
 variables:
   GRADLE_OPTS: "-Dorg.gradle.daemon=false"
@@ -49,14 +53,14 @@ verify:
 # Testcontainers needs Docker: this job uses Docker-in-Docker (requires a privileged runner).
 integration:
   stage: integration
-  services:
+  services: &private_docker_service
     - name: docker:27-dind
       alias: docker
       # An explicit private socket avoids a bind collision with the runner's default socket path.
       command: ["dockerd", "--host=unix:///run/gitlab-dind.sock", "--host=tcp://0.0.0.0:2375", "--tls=false"]
       variables:
         HEALTHCHECK_TCP_PORT: "2375"
-  variables:
+  variables: &private_docker_env
     DOCKER_HOST: "tcp://docker:2375"
     DOCKER_TLS_CERTDIR: ""
     TESTCONTAINERS_HOST_OVERRIDE: "docker"
@@ -71,10 +75,63 @@ integration:
 
 package:
   stage: package
-  needs: ["verify"]
+  needs: ["verify", "integration"]
   script:
     - ./gradlew bootJar
   artifacts:
     expire_in: 1 week
     paths:
       - build/libs/simbg5.jar
+
+publish-image:
+  stage: publish
+  image: docker:27-cli
+  before_script: []
+  services: *private_docker_service
+  variables: *private_docker_env
+  needs:
+    - job: package
+      artifacts: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "fix/simbg5-dockerhub-publish"'
+  script:
+    - sh deploy/ci/publish-image.sh
+  artifacts:
+    expire_in: 1 week
+    reports:
+      dotenv: release.env
+
+.k3s-deploy:
+  stage: deploy
+  image: alpine:3.22
+  cache: []
+  before_script:
+    - apk add --no-cache bash ca-certificates curl openssh-client python3
+  needs:
+    - job: publish-image
+      artifacts: true
+  resource_group: simbg5-k3s
+
+deploy-k3s-staging:
+  extends: .k3s-deploy
+  environment:
+    name: staging
+  rules:
+    - if: '$SIMBG5_STAGING_ENABLED == "false"'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"'
+  script:
+    - sh deploy/ci/deploy-image.sh staging
+
+deploy-k3s:
+  extends: .k3s-deploy
+  environment:
+    name: production
+    url: https://34.235.213.75
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+  script:
+    - sh deploy/ci/deploy-image.sh production

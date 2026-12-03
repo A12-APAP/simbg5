@@ -15,6 +15,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.client.HttpClientErrorException;
 
 class RemoteMbg2ClientTest {
 
@@ -64,6 +65,14 @@ class RemoteMbg2ClientTest {
     void mapsProvider404ToMissingSchool() throws IOException {
         server = ClientTestSupport.server(404, exchange -> { });
         assertThat(client().findSekolah("SKL9999")).isEmpty();
+    }
+
+    @Test
+    void distinguishesRejectedSchoolProviderCredentialsFromMissingSchool() throws IOException {
+        server = ClientTestSupport.server(403, exchange -> { });
+        assertThatThrownBy(() -> client().findSekolah("SKL0001"))
+                .isInstanceOf(ServiceUnavailableException.class)
+                .hasCauseInstanceOf(HttpClientErrorException.Forbidden.class);
     }
 
     @Test

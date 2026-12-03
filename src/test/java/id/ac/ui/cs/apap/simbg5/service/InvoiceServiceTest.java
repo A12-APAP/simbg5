@@ -64,7 +64,7 @@ class InvoiceServiceTest {
         when(detail.id()).thenReturn(claim.getId());
         when(detail.claimDate()).thenReturn(DATE);
         when(detail.items()).thenReturn(List.of());
-        when(claimService.getClaimForInvoice(ADMIN, claim.getId())).thenReturn(detail);
+        when(claimService.getClaimForInvoice(claim)).thenReturn(detail);
         when(invoices.findByNumberForUpdate(NUMBER)).thenReturn(Optional.of(invoice));
         when(invoices.findById(NUMBER)).thenReturn(Optional.of(invoice));
         when(invoices.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));

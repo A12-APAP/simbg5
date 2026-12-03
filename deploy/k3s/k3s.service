@@ -1,0 +1,19 @@
+[Unit]
+Description=K3s single-node control plane for SIMBG5
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=notify
+# The Kubernetes Service sends pod traffic to the node address. Drop ingress on the EC2 NIC only.
+ExecStartPre=/bin/sh -ec '/usr/sbin/iptables -w -C INPUT -i ens5 -p tcp --dport 6443 -j DROP || /usr/sbin/iptables -w -I INPUT 1 -i ens5 -p tcp --dport 6443 -j DROP'
+ExecStartPre=/bin/sh -ec '/usr/sbin/ip6tables -w -C INPUT -i ens5 -p tcp --dport 6443 -j DROP || /usr/sbin/ip6tables -w -I INPUT 1 -i ens5 -p tcp --dport 6443 -j DROP'
+ExecStart=/usr/local/bin/k3s server --advertise-address=172.31.18.36 --disable=servicelb --secrets-encryption
+Restart=on-failure
+RestartSec=5
+KillMode=process
+Delegate=yes
+TasksMax=infinity
+
+[Install]
+WantedBy=multi-user.target
