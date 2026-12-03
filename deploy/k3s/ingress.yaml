@@ -31,6 +31,6 @@ spec:
           - path: /api/home
             pathType: Exact
             backend: *simbg5
-          - path: /api/denda/insiden
+          - path: /api/denda
             pathType: Prefix
             backend: *simbg5
