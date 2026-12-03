@@ -14,5 +14,15 @@ for path in /api/sekolah /api/anggaran /api/claim /api/invoice /api/home /api/de
         exit 1
     fi
 done
-[[ $(curl "${options[@]}" -o /dev/null -w '%{http_code}' "$base/api/internal/anggaran") == 404 ]]
+internal_status=$(curl "${options[@]}" -o /dev/null \
+    -w '%{http_code}' "$base/api/internal/anggaran")
+case "$internal_status" in
+    403|404)
+        printf 'Internal API blocked: HTTP %s\n' "$internal_status"
+        ;;
+    *)
+        printf 'Unexpected internal API status: HTTP %s\n' "$internal_status" >&2
+        exit 1
+        ;;
+esac
 printf 'Health UP, public API requires JWT, internal path isolated at %s\n' "$base"
