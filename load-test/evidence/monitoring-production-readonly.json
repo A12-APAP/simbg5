@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-03 WIB",
+  "image": "local/simbg5:addd66c",
+  "surface": "EC2 backend loopback",
+  "status": {
+    "health": 200,
+    "health/readiness": 200,
+    "health/liveness": 200,
+    "prometheus": 401
+  },
+  "services": {
+    "prometheus": "inactive",
+    "grafana-server": "inactive"
+  },
+  "centralScrape": "UNVERIFIED",
+  "deployedChanges": false
+}

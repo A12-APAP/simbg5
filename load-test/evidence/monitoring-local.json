@@ -1,0 +1,163 @@
+{
+  "environment": "LOCAL DISPOSABLE",
+  "checkedAtUTC": "2026-12-03T04:10:06.997Z",
+  "baseCommit": "ec53f4c2c45b0b7158ceeddab466a77184b80db4",
+  "image": "local/simbg5-monitoring:6dc313518fcf",
+  "jarSha256": "6dc313518fcfec5db65c187d90458231ff7478c3b94a09a19a2d186ae5e7fd4b",
+  "effectiveSourceSha256": {
+    "build.gradle": "2002f4831600e1f387783f9b7681bcb315fd8ba82cf189bbbfd522d731610418",
+    "src/main/resources/application-monitoring.yml": "09e3984bb318002a6b81c1deeb9e6d012fb56f52e2c00e26ac53597dd5229140",
+    "src/main/java/id/ac/ui/cs/apap/simbg5/config/ObservabilitySecurityConfig.java": "f70ec4af2ae921ee4981f8fb56fdac1abfccc8a5e3179472895a00d6e40ce7f9"
+  },
+  "checks": [
+    {
+      "label": "anonymous metrics",
+      "path": "/actuator/prometheus",
+      "expected": 401,
+      "status": 401
+    },
+    {
+      "label": "service key refused for metrics",
+      "path": "/actuator/prometheus",
+      "expected": 401,
+      "status": 401
+    },
+    {
+      "label": "admin JWT refused for metrics",
+      "path": "/actuator/prometheus",
+      "expected": 401,
+      "status": 401
+    },
+    {
+      "label": "dedicated monitoring key",
+      "path": "/actuator/prometheus",
+      "expected": 200,
+      "status": 200
+    },
+    {
+      "label": "monitoring key refused for internal API",
+      "path": "/api/internal/anggaran",
+      "expected": 401,
+      "status": 401
+    },
+    {
+      "label": "service key remains valid",
+      "path": "/api/internal/anggaran",
+      "expected": 200,
+      "status": 200
+    },
+    {
+      "label": "Swagger UI stays available",
+      "path": "/swagger-ui/index.html",
+      "expected": 200,
+      "status": 200
+    },
+    {
+      "label": "OpenAPI stays available",
+      "path": "/v3/api-docs/public",
+      "expected": 200,
+      "status": 200
+    }
+  ],
+  "traffic": {
+    "/actuator/health 200": 15,
+    "/api/anggaran 200": 15,
+    "/api/sekolah 503": 15
+  },
+  "panels": [
+    {
+      "name": "Ketersediaan SIMBG5",
+      "series": "Scrape UP",
+      "values": [
+        1
+      ],
+      "grafanaMatchesPrometheus": true
+    },
+    {
+      "name": "HTTP · request per detik",
+      "series": "HTTP",
+      "values": [
+        1.6750743700149942
+      ],
+      "grafanaMatchesPrometheus": true
+    },
+    {
+      "name": "HTTP · respons 5xx per detik",
+      "series": "5xx",
+      "values": [
+        0.5489967335510966
+      ],
+      "grafanaMatchesPrometheus": true
+    },
+    {
+      "name": "HTTP · latensi p95",
+      "series": "p95",
+      "values": [
+        100.381179793926
+      ],
+      "grafanaMatchesPrometheus": true
+    },
+    {
+      "name": "JVM · heap terpakai",
+      "series": "Heap",
+      "values": [
+        67921608
+      ],
+      "grafanaMatchesPrometheus": true
+    },
+    {
+      "name": "CPU · proses JVM dan sistem",
+      "series": "Proses",
+      "values": [
+        0.0022228396776882466
+      ],
+      "grafanaMatchesPrometheus": true
+    },
+    {
+      "name": "CPU · proses JVM dan sistem",
+      "series": "Sistem",
+      "values": [
+        0.03438713255684969
+      ],
+      "grafanaMatchesPrometheus": true
+    },
+    {
+      "name": "JVM · thread live",
+      "series": "Thread live",
+      "values": [
+        28
+      ],
+      "grafanaMatchesPrometheus": true
+    },
+    {
+      "name": "JVM · total jeda GC",
+      "series": "Detik kumulatif",
+      "values": [
+        0.022
+      ],
+      "grafanaMatchesPrometheus": true
+    }
+  ],
+  "prometheus": {
+    "health": "up",
+    "scrapeUrl": "http://simbg5:8085/actuator/prometheus",
+    "instance": "simbg5:8085",
+    "lastScrape": "2026-12-03T04:10:20.955160659Z"
+  },
+  "grafana": {
+    "datasource": "simbg5-prometheus",
+    "url": "http://prometheus:9090",
+    "dashboard": "SIMBG5 | LOCAL DISPOSABLE",
+    "version": "12.4.0",
+    "rendered": true
+  },
+  "swagger": {
+    "renderedApi": true,
+    "cspViolations": 0,
+    "directives": [],
+    "inlineStyleHashes": [
+      "RL3ie0nH+Lzz2YNqQN83mnU0J1ot4QL7b99vMdIX99w="
+    ],
+    "pageErrors": 0
+  }
+}

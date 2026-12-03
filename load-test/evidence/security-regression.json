@@ -1,0 +1,203 @@
+{
+  "snapshot": "2de869d (tree identical to ec53f4c)",
+  "allHttp": {
+    "PASS": 296,
+    "FAIL": 0,
+    "BLOCKED": 0,
+    "NOT TESTED": 0,
+    "NOT APPLICABLE": 3
+  },
+  "selectedHttpAssertions": [
+    {
+      "name": "JWT valid secara kriptografis tetapi kedaluwarsa",
+      "endpoint": "/home",
+      "method": "GET",
+      "role": "admin",
+      "expectedStatus": 401,
+      "actualStatus": 401,
+      "result": "PASS"
+    },
+    {
+      "name": "JWT rusak",
+      "endpoint": "/home",
+      "method": "GET",
+      "role": "admin",
+      "expectedStatus": 401,
+      "actualStatus": 401,
+      "result": "PASS"
+    },
+    {
+      "name": "TI15 tanpa JWT",
+      "endpoint": "/claim/{id}/item",
+      "method": "GET",
+      "role": "none",
+      "expectedStatus": 401,
+      "actualStatus": 401,
+      "result": "PASS"
+    },
+    {
+      "name": "Harga nol",
+      "endpoint": "/claim/{id}/item",
+      "method": "POST",
+      "role": "admin",
+      "expectedStatus": 400,
+      "actualStatus": 400,
+      "result": "PASS"
+    }
+  ],
+  "invoiceOwnershipTotal": 30,
+  "invoiceOwnershipStatus": {
+    "PASS": 30
+  },
+  "invoiceOwnership": [
+    {
+      "name": "Profile login ADMIN",
+      "status": 200,
+      "result": "PASS"
+    },
+    {
+      "name": "Create synthetic KOORDINATOR_BGN",
+      "status": 201,
+      "result": "PASS"
+    },
+    {
+      "name": "Profile login KOORDINATOR_BGN",
+      "status": 200,
+      "result": "PASS"
+    },
+    {
+      "name": "Create synthetic HEAD_A",
+      "status": 201,
+      "result": "PASS"
+    },
+    {
+      "name": "Profile login HEAD_A",
+      "status": 200,
+      "result": "PASS"
+    },
+    {
+      "name": "Create synthetic HEAD_B",
+      "status": 201,
+      "result": "PASS"
+    },
+    {
+      "name": "Profile login HEAD_B",
+      "status": 200,
+      "result": "PASS"
+    },
+    {
+      "name": "Create synthetic HEAD_OTHER",
+      "status": 201,
+      "result": "PASS"
+    },
+    {
+      "name": "Profile login HEAD_OTHER",
+      "status": 200,
+      "result": "PASS"
+    },
+    {
+      "name": "BE ANG2 real MBG2 school and exact Rupiah create",
+      "status": 201,
+      "result": "PASS"
+    },
+    {
+      "name": "BE ANG3 actual MBG1 catalog component source",
+      "status": 201,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 control DRAFT by HEAD_A",
+      "status": 201,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 control valid item",
+      "status": 201,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 control DIAJUKAN",
+      "status": 200,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 control DIVERIFIKASI",
+      "status": 200,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 control DISETUJUI",
+      "status": 200,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 control invoice",
+      "status": 201,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 control self-submitted invoice",
+      "status": 200,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 control different head same kitchen denied",
+      "status": 404,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 control different kitchen denied",
+      "status": 404,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 counterexample DRAFT by HEAD_A",
+      "status": 201,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 counterexample valid item",
+      "status": 201,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 counterexample DIAJUKAN",
+      "status": 200,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 counterexample DIVERIFIKASI",
+      "status": 200,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 counterexample DISETUJUI",
+      "status": 200,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 counterexample invoice",
+      "status": 201,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 PostgreSQL creator and submitter differ",
+      "result": "PASS"
+    },
+    {
+      "name": "D1 actual submitter policy foreign detail",
+      "status": 404,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 actual submitter policy filtered list",
+      "status": 200,
+      "result": "PASS"
+    },
+    {
+      "name": "D1 actual submitter policy dashboard aggregates",
+      "status": 200,
+      "result": "PASS"
+    }
+  ]
+}

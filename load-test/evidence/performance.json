@@ -1,0 +1,320 @@
+{
+  "load": {
+    "overall": {
+      "samples": 1000,
+      "errors": 0,
+      "errorPercent": 0.0,
+      "average": 41.83,
+      "median": 38.0,
+      "p95": 79,
+      "p99": 108,
+      "maximum": 187,
+      "throughput": 25.363973012732714,
+      "seconds": 39.426
+    },
+    "stages": {
+      "load": {
+        "samples": 1000,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 41.83,
+        "median": 38.0,
+        "p95": 79,
+        "p99": 108,
+        "maximum": 187,
+        "throughput": 25.363973012732714,
+        "seconds": 39.426
+      }
+    },
+    "endpoints": {
+      "/actuator/health": {
+        "samples": 116,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 20.137931034482758,
+        "median": 17.0,
+        "p95": 40,
+        "p99": 73,
+        "maximum": 76,
+        "throughput": 2.9422208694769947,
+        "seconds": 39.426
+      },
+      "/mbg5/api/home": {
+        "samples": 114,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 66.21052631578948,
+        "median": 62.5,
+        "p95": 103,
+        "p99": 113,
+        "maximum": 187,
+        "throughput": 2.8914929234515294,
+        "seconds": 39.426
+      },
+      "/mbg5/api/sekolah": {
+        "samples": 113,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 50.31858407079646,
+        "median": 48,
+        "p95": 83,
+        "p99": 87,
+        "maximum": 108,
+        "throughput": 2.866128950438797,
+        "seconds": 39.426
+      },
+      "/mbg5/api/anggaran": {
+        "samples": 113,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 62.06194690265487,
+        "median": 58,
+        "p95": 100,
+        "p99": 156,
+        "maximum": 170,
+        "throughput": 2.866128950438797,
+        "seconds": 39.426
+      },
+      "/mbg5/api/anggaran/ANG0001/komponen": {
+        "samples": 111,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 33.67567567567568,
+        "median": 32,
+        "p95": 52,
+        "p99": 63,
+        "maximum": 76,
+        "throughput": 2.815401004413331,
+        "seconds": 39.426
+      },
+      "/mbg5/api/claim": {
+        "samples": 110,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 37.03636363636364,
+        "median": 36.0,
+        "p95": 64,
+        "p99": 70,
+        "maximum": 74,
+        "throughput": 2.7900370314005984,
+        "seconds": 39.426
+      },
+      "/mbg5/api/invoice": {
+        "samples": 110,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 38.19090909090909,
+        "median": 37.0,
+        "p95": 60,
+        "p99": 65,
+        "maximum": 71,
+        "throughput": 2.7900370314005984,
+        "seconds": 39.426
+      },
+      "/mbg5/api/invoice/statistik": {
+        "samples": 107,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 41.36448598130841,
+        "median": 40,
+        "p95": 65,
+        "p99": 77,
+        "maximum": 88,
+        "throughput": 2.7139451123624,
+        "seconds": 39.426
+      },
+      "/api/internal/anggaran": {
+        "samples": 106,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 26.49056603773585,
+        "median": 25.5,
+        "p95": 40,
+        "p99": 44,
+        "maximum": 79,
+        "throughput": 2.6885811393496675,
+        "seconds": 39.426
+      }
+    },
+    "responseCodes": {
+      "200": 1000
+    }
+  },
+  "stress": {
+    "overall": {
+      "samples": 13758,
+      "errors": 0,
+      "errorPercent": 0.0,
+      "average": 131.41372292484374,
+      "median": 109.0,
+      "p95": 321,
+      "p99": 446,
+      "maximum": 752,
+      "throughput": 143.81284887002698,
+      "seconds": 95.666
+    },
+    "stages": {
+      "stress-12": {
+        "samples": 2120,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 43.39292452830189,
+        "median": 40.0,
+        "p95": 76,
+        "p99": 101,
+        "maximum": 147,
+        "throughput": 89.00457617868089,
+        "seconds": 23.819
+      },
+      "stress-24": {
+        "samples": 3286,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 76.91722458916615,
+        "median": 70.0,
+        "p95": 146,
+        "p99": 204,
+        "maximum": 442,
+        "throughput": 137.61621576346428,
+        "seconds": 23.878
+      },
+      "stress-40": {
+        "samples": 3968,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 134.95967741935485,
+        "median": 126.0,
+        "p95": 257,
+        "p99": 337,
+        "maximum": 525,
+        "throughput": 165.8932229608261,
+        "seconds": 23.919
+      },
+      "stress-60": {
+        "samples": 4384,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 211.6165602189781,
+        "median": 198.0,
+        "p95": 408,
+        "p99": 523,
+        "maximum": 752,
+        "throughput": 182.2869022869023,
+        "seconds": 24.05
+      }
+    },
+    "endpoints": {
+      "/actuator/health": {
+        "samples": 1597,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 65.51534126487164,
+        "median": 45,
+        "p95": 175,
+        "p99": 246,
+        "maximum": 385,
+        "throughput": 16.693496121924195,
+        "seconds": 95.666
+      },
+      "/mbg5/api/home": {
+        "samples": 1582,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 183.99873577749685,
+        "median": 177.0,
+        "p95": 366,
+        "p99": 471,
+        "maximum": 671,
+        "throughput": 16.536700604185395,
+        "seconds": 95.666
+      },
+      "/mbg5/api/sekolah": {
+        "samples": 1563,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 117.51375559820858,
+        "median": 113,
+        "p95": 220,
+        "p99": 307,
+        "maximum": 407,
+        "throughput": 16.338092948382915,
+        "seconds": 95.666
+      },
+      "/mbg5/api/anggaran": {
+        "samples": 1546,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 198.45795601552393,
+        "median": 167.5,
+        "p95": 441,
+        "p99": 557,
+        "maximum": 752,
+        "throughput": 16.160391361612277,
+        "seconds": 95.666
+      },
+      "/mbg5/api/anggaran/ANG0001/komponen": {
+        "samples": 1524,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 125.90682414698163,
+        "median": 98.0,
+        "p95": 317,
+        "p99": 451,
+        "maximum": 645,
+        "throughput": 15.930424602262038,
+        "seconds": 95.666
+      },
+      "/mbg5/api/claim": {
+        "samples": 1509,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 128.54075546719682,
+        "median": 112,
+        "p95": 287,
+        "p99": 411,
+        "maximum": 695,
+        "throughput": 15.773629084523238,
+        "seconds": 95.666
+      },
+      "/mbg5/api/invoice": {
+        "samples": 1493,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 132.85532484929672,
+        "median": 119,
+        "p95": 290,
+        "p99": 384,
+        "maximum": 511,
+        "throughput": 15.606380532268519,
+        "seconds": 95.666
+      },
+      "/mbg5/api/invoice/statistik": {
+        "samples": 1478,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 134.72733423545333,
+        "median": 120.0,
+        "p95": 299,
+        "p99": 418,
+        "maximum": 502,
+        "throughput": 15.449585014529719,
+        "seconds": 95.666
+      },
+      "/api/internal/anggaran": {
+        "samples": 1466,
+        "errors": 0,
+        "errorPercent": 0.0,
+        "average": 94.44474761255115,
+        "median": 80.0,
+        "p95": 217,
+        "p99": 312,
+        "maximum": 445,
+        "throughput": 15.32414860033868,
+        "seconds": 95.666
+      }
+    },
+    "responseCodes": {
+      "200": 13758
+    }
+  }
+}

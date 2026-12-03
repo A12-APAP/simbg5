@@ -1,0 +1,64 @@
+{
+  "stage": {
+    "load": {
+      "users": 12,
+      "ramp": 10,
+      "hold": 30,
+      "think": 250,
+      "jitter": 250
+    },
+    "stress": [
+      {
+        "users": 12,
+        "ramp": 6,
+        "hold": 18,
+        "think": 50,
+        "jitter": 50
+      },
+      {
+        "users": 24,
+        "ramp": 6,
+        "hold": 18,
+        "think": 50,
+        "jitter": 50
+      },
+      {
+        "users": 40,
+        "ramp": 6,
+        "hold": 18,
+        "think": 50,
+        "jitter": 50
+      },
+      {
+        "users": 60,
+        "ramp": 6,
+        "hold": 18,
+        "think": 50,
+        "jitter": 50
+      }
+    ]
+  },
+  "fixtures": {
+    "budgets": 5,
+    "components": 5,
+    "claims": 10,
+    "items": 10,
+    "invoices": 3,
+    "payments": 3,
+    "budgetRupiah": 26000000,
+    "allocatedRupiah": 26000000,
+    "reservedRupiah": 556000,
+    "invoiceRupiah": 360000,
+    "paidRupiah": 190000
+  },
+  "endpoints": [
+    "/home",
+    "/sekolah",
+    "/anggaran",
+    "/anggaran/ANG0001/komponen",
+    "/claim",
+    "/invoice",
+    "/invoice/statistik"
+  ],
+  "environment": "disposable loopback"
+}

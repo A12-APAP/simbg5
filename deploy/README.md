@@ -19,3 +19,17 @@ The Compose PostgreSQL service and named volume remain the database of record. K
 5. Run `cutover.sh` with the exact `IMAGE_REF`, verified archive path and `MIGRATIONS_SHA`. It backs up Nginx, stops the Compose app before enabling Flyway in Kubernetes, validates the replacement, and checks that PostgreSQL kept its container and start time. Do not change the migration files during this first cutover. A failed critical check restores Nginx and the Compose app after the Kubernetes app has stopped.
 
 Later releases use a `Recreate` deployment with one replica, an immutable image digest and an identical approved migration checksum. Review any migration change with a fresh backup and a compatible rollback before updating the approval. Verify the official Gateway and provider integrations separately from the loopback smoke test.
+
+## Production still served by Compose
+
+On 3 December 2026, the production release command for pipeline #306525 reached the EC2 host with the published digest and the matching Flyway checksum. The installed release script exits before rollout when the first-cutover state files are absent. Both `production-enabled` and `approved-migrations.sha256` were absent, and the Compose application still served public HTTPS. Treat this as a first cutover. Never create the state files to bypass it.
+
+Before an authorized cutover:
+
+1. Verify the backup by restoring it to disposable PostgreSQL. Approve V7/V8 and test rollback compatibility with the old Compose image.
+2. Install the reviewed release and smoke scripts at the root-owned paths above. Apply the reviewed K3s manifests during staging and stage the exact published image with Flyway disabled. The existing PostgreSQL EndpointSlice held `172.18.0.2` while Docker reported PostgreSQL at `172.18.0.3`. Refresh the runtime resources using `runtime.py` and verify the pod can connect. Recheck the address after Docker restarts.
+3. Test preview health, anonymous `401` for `/api/denda` and `/api/denda/insiden`, and internal denial from outside the allowlist. Verify authenticated denda list/detail via Gateway.
+4. Review the active Nginx vhosts against `cutover.sh` before running it. The inspected HTTPS vhost had three Compose proxy targets due to the internal allowlist. The stock script expects exactly two and deliberately stops. It also does not update the separate :8085 listener if that listener is active. Prepare and validate a reviewed Nginx cutover and rollback for these actual vhosts. Route public paths through Traefik. Preserve the internal allowlist and API-key check for authorized callers, who need a backend route that does not rely on the public Traefik ingress. Verify the Gateway's actual upstream transport.
+5. Perform the controlled cutover during the approved release window. Confirm the public response comes from the new pod and the persistent database stayed in place. The cutover records approval state after successful verification. Use subsequent manual GitLab production jobs only after this step.
+
+The repository diagnostics do not update installed files on the host. A fresh pipeline without a successful first cutover will still stop before production rollout.

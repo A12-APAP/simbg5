@@ -1,0 +1,6 @@
+{
+  "kind": "historical dashboard-only load with matching backend Git tree",
+  "requests": 680,
+  "errors": 0,
+  "profiling": "14 seconds, recorded separately from JMeter run"
+}

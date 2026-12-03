@@ -1,0 +1,243 @@
+{
+  "commit": "ec53f4c2c45b0b7158ceeddab466a77184b80db4",
+  "tree": "a89607fba7068e516ed7844165469976c48a9603",
+  "historicalCommit": "2de869d4b30a83c0c32ec04f07a1951638263c03",
+  "historicalTree": "a89607fba7068e516ed7844165469976c48a9603",
+  "exclusions": [
+    "**/*Application.class"
+  ],
+  "enabledCiUnitLineGate": 0.8,
+  "coverage": {
+    "unit": {
+      "INSTRUCTION": {
+        "covered": 6377,
+        "missed": 842
+      },
+      "BRANCH": {
+        "covered": 287,
+        "missed": 63
+      },
+      "LINE": {
+        "covered": 1189,
+        "missed": 137
+      },
+      "COMPLEXITY": {
+        "covered": 510,
+        "missed": 121
+      },
+      "METHOD": {
+        "covered": 386,
+        "missed": 66
+      },
+      "CLASS": {
+        "covered": 112,
+        "missed": 10
+      }
+    },
+    "combined": {
+      "INSTRUCTION": {
+        "covered": 7202,
+        "missed": 17
+      },
+      "BRANCH": {
+        "covered": 309,
+        "missed": 41
+      },
+      "LINE": {
+        "covered": 1326,
+        "missed": 0
+      },
+      "COMPLEXITY": {
+        "covered": 588,
+        "missed": 43
+      },
+      "METHOD": {
+        "covered": 450,
+        "missed": 2
+      },
+      "CLASS": {
+        "covered": 122,
+        "missed": 0
+      }
+    }
+  },
+  "junit": {
+    "test": {
+      "tests": 160,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 160,
+      "suiteCount": 27,
+      "timestampsUTC": [
+        "2026-12-03T02:27:27.752Z",
+        "2026-12-03T02:27:56.234Z"
+      ],
+      "classes": [
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.client.InternalApiClientFactoryTest",
+          "tests": 5
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.client.RemoteMbg1MaterialCatalogTest",
+          "tests": 6
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.client.RemoteMbg2ClientTest",
+          "tests": 14
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.client.RemoteMbg3ClientTest",
+          "tests": 5
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.client.RemoteMbg4ClientTest",
+          "tests": 6
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.client.RemoteServiceCallerTest",
+          "tests": 5
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.config.InternalApiSecurityTest",
+          "tests": 4
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.config.OpenApiConfigTest",
+          "tests": 2
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.config.PublicApiSecurityTest",
+          "tests": 9
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.controller.BudgetComponentApiTest",
+          "tests": 4
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.controller.BudgetSchoolApiTest",
+          "tests": 11
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.controller.ClaimApiTest",
+          "tests": 8
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.controller.FinanceReadApiTest",
+          "tests": 5
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.dto.BaseResponseDTOTest",
+          "tests": 3
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.exception.GlobalExceptionHandlerTest",
+          "tests": 8
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.observability.RequestIdFilterTest",
+          "tests": 2
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.repository.SequenceIdGeneratorTest",
+          "tests": 4
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.security.CurrentUserTest",
+          "tests": 5
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.security.JsonAccessDeniedHandlerTest",
+          "tests": 1
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.service.BudgetComponentServiceTest",
+          "tests": 13
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.service.BudgetServiceTest",
+          "tests": 5
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.service.BuktiPengeluaranServiceTest",
+          "tests": 6
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.service.ClaimFinancialIntegrityTest",
+          "tests": 13
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.service.ClaimServiceTest",
+          "tests": 8
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.service.DashboardServiceTest",
+          "tests": 1
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.service.DendaInsidenServiceTest",
+          "tests": 2
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.service.InvoiceServiceTest",
+          "tests": 5
+        }
+      ]
+    },
+    "integrationTest": {
+      "tests": 42,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 42,
+      "suiteCount": 10,
+      "timestampsUTC": [
+        "2026-12-03T02:28:04.212Z",
+        "2026-12-03T02:30:07.157Z"
+      ],
+      "classes": [
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.ApplicationIT",
+          "tests": 5
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.BudgetComponentIT",
+          "tests": 6
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.BudgetIT",
+          "tests": 2
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.ClaimItemDeletionIT",
+          "tests": 3
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.ClaimMigrationIT",
+          "tests": 1
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.ClaimWorkflowIT",
+          "tests": 9
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.FinanceIntegrationsIT",
+          "tests": 6
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.InvoiceOwnershipIT",
+          "tests": 1
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.InvoiceWorkflowIT",
+          "tests": 6
+        },
+        {
+          "class": "id.ac.ui.cs.apap.simbg5.PlatformFeaturesIT",
+          "tests": 3
+        }
+      ]
+    }
+  },
+  "bootJarSha256": "995bb5cbe18c140331dbc04c66cd537f249d6f6f5ba530b225de7884de52c92f"
+}

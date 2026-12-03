@@ -1,0 +1,136 @@
+{
+  "executionSamples": 55,
+  "gcEvents": 5,
+  "gcNames": [
+    [
+      "G1New",
+      4
+    ],
+    [
+      "G1Old",
+      1
+    ]
+  ],
+  "sumPauseMs": 98.7368,
+  "maxGcEventPauseMs": 56.9077,
+  "cpuSamples": 55,
+  "cpuAveragePercent": 4.6804570321818195,
+  "cpuMaxPercent": 13.861754600000001,
+  "heapBeforeBytes": [
+    114004920,
+    116127488,
+    87202328,
+    58947000,
+    118715832
+  ],
+  "heapAfterBytes": [
+    65795840,
+    58890776,
+    58947000,
+    59995576,
+    58894424
+  ],
+  "allocationSamples": 2124,
+  "allocationWeight": [
+    [
+      "[B",
+      84336992
+    ],
+    [
+      "java/time/LocalTime",
+      32311272
+    ],
+    [
+      "java/util/ArrayList",
+      25053504
+    ],
+    [
+      "[Ljava/util/concurrent/ConcurrentHashMap$Node;",
+      20336120
+    ],
+    [
+      "java/lang/String",
+      17135904
+    ],
+    [
+      "java/util/LinkedHashMap$Entry",
+      16343488
+    ],
+    [
+      "io/micrometer/core/instrument/ImmutableTag",
+      14490656
+    ],
+    [
+      "[Ljava/lang/Object;",
+      12061784
+    ]
+  ],
+  "applicationFrames": [
+    [
+      "id.ac.ui.cs.apap.simbg5.observability.RequestIdFilter.doFilterInternal",
+      9
+    ],
+    [
+      "id.ac.ui.cs.apap.simbg5.service.PaymentInvoiceServiceImpl.getDashboardTotals",
+      3
+    ],
+    [
+      "id.ac.ui.cs.apap.simbg5.service.BudgetServiceImpl.getTotalBudgetAmount",
+      2
+    ],
+    [
+      "id.ac.ui.cs.apap.simbg5.client.RemoteMbg2Client.lambda$listSekolah$0",
+      2
+    ],
+    [
+      "id.ac.ui.cs.apap.simbg5.controller.BudgetController$$SpringCGLIB$$0.getAllBudgets",
+      1
+    ],
+    [
+      "id.ac.ui.cs.apap.simbg5.service.BudgetServiceImpl.findReportBudgets",
+      1
+    ],
+    [
+      "id.ac.ui.cs.apap.simbg5.controller.ClaimController$$SpringCGLIB$$0.getAllClaims",
+      1
+    ],
+    [
+      "id.ac.ui.cs.apap.simbg5.service.ClaimServiceImpl$$SpringCGLIB$$0.getAllClaims",
+      1
+    ]
+  ],
+  "topFrames": [
+    [
+      "java.util.concurrent.ConcurrentHashMap$Traverser.advance",
+      1
+    ],
+    [
+      "org.apache.tomcat.util.net.NioEndpoint$Poller.events",
+      1
+    ],
+    [
+      "sun.util.calendar.BaseCalendar.isLeapYear",
+      1
+    ],
+    [
+      "org.springframework.http.server.observation.DefaultServerRequestObservationConvention.outcome",
+      1
+    ],
+    [
+      "java.net.Socket$SocketInputStream.read",
+      1
+    ],
+    [
+      "java.time.temporal.ChronoField.checkValidValue",
+      1
+    ],
+    [
+      "java.util.ArrayList.grow",
+      1
+    ],
+    [
+      "java.lang.StringLatin1.hashCode",
+      1
+    ]
+  ]
+}
